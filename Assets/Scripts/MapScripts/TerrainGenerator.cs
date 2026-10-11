@@ -2,13 +2,20 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Builds a bounded grid of terrain chunks from a single seed.</summary>
+/// <summary>Builds a bounded grid of terrain chunks from a single seed, or from a climate recipe chosen per match.</summary>
 public class TerrainGenerator : MonoBehaviour
 {
+    [Tooltip("Template world settings. Matches generated from a climate use a runtime copy with that match's values applied.")]
     public WorldSettings worldSettings;
     public MeshSettings meshSettings;
+    [Tooltip("Template height settings. Matches generated from a climate use a runtime copy with that match's values applied.")]
     public HeightMapSettings heightMapSettings;
+    [Tooltip("Legacy height-banded textures, used only when no climate is set.")]
     public TextureData textureSettings;
+
+    [Header("Climate")]
+    [Tooltip("Climate used by Generate() and the Random Seed button. Leave empty to use the settings assets above directly.")]
+    public ClimateProfile climate;
 
     [Tooltip("Which entry of detailLevels is used to build MeshColliders. 0 = full detail collider.")]
     public int colliderLODIndex;
@@ -19,6 +26,7 @@ public class TerrainGenerator : MonoBehaviour
 
     [Tooltip("Transform used to pick LOD levels. May be assigned at runtime via SetViewer().")]
     public Transform viewer;
+    [Tooltip("Template terrain material. A runtime copy is used so play mode never edits the asset.")]
     public Material mapMaterial;
 
     [Tooltip("ServerOnly skips renderers, materials and non-collider LOD meshes.")]
@@ -35,28 +43,90 @@ public class TerrainGenerator : MonoBehaviour
     Vector2 viewerPositionOld;
     int readyChunkCount;
     bool generating;
+    bool forceSynchronous;
+    Material runtimeMaterial;
 
     public event Action<float> OnGenerationProgress;
+    /// <summary>Raised after the climate and parameters are resolved and before the layout is built.</summary>
+    public event Action<ResolvedMap> OnMapResolved;
     public event Action OnLayoutBuilt;
+    /// <summary>Raised once per chunk when its heightmap exists, before its meshes. Vegetation hooks in here.</summary>
+    public event Action<TerrainChunk> OnChunkHeightMapReady;
     public event Action OnWorldGenerationComplete;
+    /// <summary>Raised when the current world is cleared, so companions can drop what they built for it.</summary>
+    public event Action OnCleared;
 
     public bool IsGenerated { get; private set; }
     public int Seed { get; private set; }
     public WorldLayout Layout { get; private set; }
+
+    /// <summary>Climate, parameters and runtime settings of the current match. Null when generating from the settings assets directly.</summary>
+    public ResolvedMap CurrentMap { get; private set; }
+
+    public MapRecipe CurrentRecipe
+    {
+        get { return CurrentMap != null ? CurrentMap.Recipe : new MapRecipe(null, Seed, null); }
+    }
+
+    /// <summary>World settings in effect for the current match.</summary>
+    public WorldSettings ActiveWorldSettings
+    {
+        get { return CurrentMap != null ? CurrentMap.WorldSettings : worldSettings; }
+    }
+
+    /// <summary>Height settings in effect for the current match.</summary>
+    public HeightMapSettings ActiveHeightSettings
+    {
+        get { return CurrentMap != null ? CurrentMap.HeightSettings : heightMapSettings; }
+    }
+
+    public ClimateProfile ActiveClimate
+    {
+        get { return CurrentMap != null ? CurrentMap.Climate : null; }
+    }
+
+    public IReadOnlyList<TerrainChunk> Chunks
+    {
+        get { return chunkList; }
+    }
+
+    public Material RuntimeMaterial
+    {
+        get { return runtimeMaterial; }
+    }
 
     public float MeshWorldSize
     {
         get { return meshSettings != null ? meshSettings.meshWorldSize : 0f; }
     }
 
+    /// <summary>Height the layout treats as water. Climates without water report a value far below the terrain.</summary>
     public float SeaLevel
     {
-        get { return worldSettings != null ? worldSettings.seaLevel : float.NegativeInfinity; }
+        get { return ActiveWorldSettings != null ? ActiveWorldSettings.seaLevel : float.NegativeInfinity; }
+    }
+
+    /// <summary>Height of the visible water or ice surface, or negative infinity when there is none.</summary>
+    public float WaterLevel
+    {
+        get
+        {
+            if (CurrentMap != null)
+            {
+                return CurrentMap.WaterLevel;
+            }
+            return worldSettings != null ? worldSettings.seaLevel : float.NegativeInfinity;
+        }
     }
 
     public float WorldSize
     {
-        get { return worldSettings != null ? worldSettings.WorldSize(MeshWorldSize) : 0f; }
+        get { return ActiveWorldSettings != null ? ActiveWorldSettings.WorldSize(MeshWorldSize) : 0f; }
+    }
+
+    public Rect WorldRect
+    {
+        get { return ActiveWorldSettings != null ? ActiveWorldSettings.WorldRect(MeshWorldSize) : new Rect(); }
     }
 
     public float GenerationProgress
@@ -70,7 +140,7 @@ public class TerrainGenerator : MonoBehaviour
 
     int ExpectedChunkCount
     {
-        get { return worldSettings != null ? worldSettings.ChunkCount : 0; }
+        get { return ActiveWorldSettings != null ? ActiveWorldSettings.ChunkCount : 0; }
     }
 
     bool RendersTerrain
@@ -94,21 +164,107 @@ public class TerrainGenerator : MonoBehaviour
         }
     }
 
+    void OnDestroy()
+    {
+        Clear();
+        if (runtimeMaterial != null)
+        {
+            DestroyObject(runtimeMaterial);
+            runtimeMaterial = null;
+        }
+    }
+
     public void Generate()
     {
         Generate(worldSettings != null ? worldSettings.editorSeed : 0);
     }
 
+    /// <summary>Uses the climate field when set, with parameters sampled from the seed; otherwise the settings assets directly.</summary>
     public void Generate(int seed)
     {
-        if (!ValidateSettings())
+        if (climate != null)
         {
+            Generate(new MapRecipe(climate.id, seed, null));
             return;
         }
 
+        GenerateInternal(null, new MapRecipe(null, seed, null));
+    }
+
+    /// <summary>Builds exactly the map described by the recipe. This is the entry point for matches.</summary>
+    public void Generate(MapRecipe recipe)
+    {
+        ClimateProfile profile = ResolveClimate(recipe.climateId);
+        if (profile == null)
+        {
+            Debug.LogError("[TerrainGenerator] Unknown climate '" + recipe.climateId + "'. Add it to the ClimateCatalog in a Resources folder.", this);
+            return;
+        }
+
+        if (recipe.generatorVersion != 0 && recipe.generatorVersion != MapRecipe.CurrentGeneratorVersion)
+        {
+            Debug.LogWarning("[TerrainGenerator] Recipe was made by generator version " + recipe.generatorVersion +
+                " but this build is version " + MapRecipe.CurrentGeneratorVersion + ". Clients may not see the same map as the server.", this);
+        }
+
+        GenerateInternal(profile, recipe);
+    }
+
+    /// <summary>Generates on the calling thread and returns with the world complete. Used by editor tools and the rating scene outside play mode.</summary>
+    public void GenerateImmediate(MapRecipe recipe)
+    {
+        forceSynchronous = true;
+        try
+        {
+            if (string.IsNullOrEmpty(recipe.climateId))
+            {
+                GenerateInternal(null, recipe);
+            }
+            else
+            {
+                Generate(recipe);
+            }
+        }
+        finally
+        {
+            forceSynchronous = false;
+        }
+    }
+
+    ClimateProfile ResolveClimate(string id)
+    {
+        if (climate != null && string.Equals(climate.id, id, StringComparison.OrdinalIgnoreCase))
+        {
+            return climate;
+        }
+
+        ClimateCatalog catalog = ClimateCatalog.Load();
+        return catalog != null ? catalog.Find(id) : null;
+    }
+
+    void GenerateInternal(ClimateProfile profile, MapRecipe recipe)
+    {
         Clear();
 
+        if (profile != null)
+        {
+            CurrentMap = ResolvedMap.Create(profile, recipe, worldSettings, heightMapSettings);
+        }
+
+        if (!ValidateSettings())
+        {
+            ReleaseCurrentMap();
+            return;
+        }
+
+        int seed = recipe.seed;
         Seed = seed;
+
+        if (CurrentMap != null && OnMapResolved != null)
+        {
+            OnMapResolved(CurrentMap);
+        }
+
         Layout = BuildLayout(seed);
         generating = true;
 
@@ -123,27 +279,28 @@ public class TerrainGenerator : MonoBehaviour
 
         if (RendersTerrain)
         {
-            textureSettings.ApplyToMaterial(mapMaterial);
-            textureSettings.UpdateMeshHeights(mapMaterial, heightMapSettings.minHeight, heightMapSettings.maxHeight);
+            ApplySurfaces();
         }
 
+        WorldSettings world = ActiveWorldSettings;
         TerrainChunkConfig config = new TerrainChunkConfig
         {
-            heightMapSettings = heightMapSettings,
+            heightMapSettings = ActiveHeightSettings,
             meshSettings = meshSettings,
-            worldSettings = worldSettings,
+            worldSettings = world,
             detailLevels = detailLevels,
             colliderLODIndex = colliderLODIndex,
             parent = transform,
-            material = mapMaterial,
+            material = runtimeMaterial,
             layer = terrainLayer,
             buildProfile = buildProfile,
             seed = seed,
-            layout = Layout
+            layout = Layout,
+            hideFlags = Application.isPlaying ? HideFlags.None : HideFlags.DontSave
         };
 
-        int min = worldSettings.ChunkCoordMin;
-        int max = worldSettings.ChunkCoordMax;
+        int min = world.ChunkCoordMin;
+        int max = world.ChunkCoordMax;
 
         for (int y = min; y <= max; y++)
         {
@@ -151,15 +308,62 @@ public class TerrainGenerator : MonoBehaviour
             {
                 Vector2 coord = new Vector2(x, y);
                 TerrainChunk chunk = new TerrainChunk(coord, config, viewer);
+                chunk.onHeightMapReady += HandleChunkHeightMapReady;
                 chunk.onReady += OnChunkReady;
                 chunks.Add(coord, chunk);
                 chunkList.Add(chunk);
             }
         }
 
-        for (int i = 0; i < chunkList.Count; i++)
+        bool previous = GenerationScheduler.RunSynchronously;
+        GenerationScheduler.RunSynchronously = previous || forceSynchronous || !Application.isPlaying;
+        try
         {
-            chunkList[i].Load();
+            for (int i = 0; i < chunkList.Count; i++)
+            {
+                chunkList[i].Load();
+            }
+        }
+        finally
+        {
+            GenerationScheduler.RunSynchronously = previous;
+        }
+
+        if (!Application.isPlaying)
+        {
+            NotifyCompanions(true);
+        }
+    }
+
+    void ApplySurfaces()
+    {
+        if (runtimeMaterial == null && mapMaterial != null)
+        {
+            runtimeMaterial = new Material(mapMaterial)
+            {
+                name = mapMaterial.name + " (Runtime)",
+                hideFlags = HideFlags.DontSave
+            };
+        }
+
+        if (runtimeMaterial == null)
+        {
+            return;
+        }
+
+        HeightMapSettings height = ActiveHeightSettings;
+        ClimateProfile active = ActiveClimate;
+
+        if (active != null && active.surface != null)
+        {
+            float water = CurrentMap.HasWater ? CurrentMap.WaterLevel : -1000f;
+            active.surface.ApplyToMaterial(runtimeMaterial, height.minHeight, height.maxHeight, water);
+        }
+        else if (textureSettings != null)
+        {
+            textureSettings.ApplyToMaterial(runtimeMaterial);
+            textureSettings.UpdateMeshHeights(runtimeMaterial, height.minHeight, height.maxHeight);
+            runtimeMaterial.SetFloat("_SeaLevel", WaterLevel);
         }
     }
 
@@ -185,20 +389,26 @@ public class TerrainGenerator : MonoBehaviour
 
     WorldLayout BuildLayout(int seed)
     {
-        if (worldSettings.layoutSettings == null)
+        WorldSettings world = ActiveWorldSettings;
+        if (world.layoutSettings == null)
         {
             return null;
         }
 
-        float meshWorldSize = meshSettings.meshWorldSize;
-        WorldFalloff falloff = WorldFalloff.From(worldSettings, meshWorldSize);
-        TerrainHeightField field = new TerrainHeightField(heightMapSettings, falloff, seed, meshSettings.meshScale);
+        return WorldLayout.Build(seed, world.WorldRect(MeshWorldSize), CreateHeightField(seed), world.layoutSettings, world.seaLevel);
+    }
 
-        return WorldLayout.Build(seed, worldSettings.WorldRect(meshWorldSize), field, worldSettings.layoutSettings, worldSettings.seaLevel);
+    /// <summary>Unmodified terrain height for the current match at any world position, before roads and pads are carved.</summary>
+    public TerrainHeightField CreateHeightField(int seed)
+    {
+        WorldFalloff falloff = WorldFalloff.From(ActiveWorldSettings, MeshWorldSize);
+        return new TerrainHeightField(ActiveHeightSettings, falloff, seed, meshSettings.meshScale);
     }
 
     public void Clear()
     {
+        bool hadWorld = chunkList.Count > 0 || Layout != null;
+
         for (int i = 0; i < chunkList.Count; i++)
         {
             chunkList[i].Destroy();
@@ -210,11 +420,35 @@ public class TerrainGenerator : MonoBehaviour
         generating = false;
         IsGenerated = false;
         Layout = null;
+
+        if (hadWorld && OnCleared != null)
+        {
+            OnCleared();
+        }
+
+        if (hadWorld && !Application.isPlaying)
+        {
+            NotifyCompanions(false);
+        }
+
+        ReleaseCurrentMap();
+    }
+
+    void ReleaseCurrentMap()
+    {
+        if (CurrentMap != null)
+        {
+            CurrentMap.Release();
+            CurrentMap = null;
+        }
     }
 
     bool ValidateSettings()
     {
-        if (worldSettings == null || meshSettings == null || heightMapSettings == null)
+        WorldSettings world = ActiveWorldSettings;
+        HeightMapSettings height = ActiveHeightSettings;
+
+        if (world == null || meshSettings == null || height == null)
         {
             Debug.LogError("[TerrainGenerator] worldSettings, meshSettings and heightMapSettings are all required.", this);
             return false;
@@ -226,13 +460,14 @@ public class TerrainGenerator : MonoBehaviour
             return false;
         }
 
-        if (RendersTerrain && (mapMaterial == null || textureSettings == null))
+        bool hasSurface = (ActiveClimate != null && ActiveClimate.surface != null) || textureSettings != null;
+        if (RendersTerrain && (mapMaterial == null || !hasSurface))
         {
-            Debug.LogError("[TerrainGenerator] mapMaterial and textureSettings are required unless buildProfile is ServerOnly.", this);
+            Debug.LogError("[TerrainGenerator] mapMaterial and a climate surface set (or legacy textureSettings) are required unless buildProfile is ServerOnly.", this);
             return false;
         }
 
-        if (worldSettings.layoutSettings != null && heightMapSettings.noiseSettings.normalizeMode != Noise.NormalizeMode.Global)
+        if (world.layoutSettings != null && height.noiseSettings.normalizeMode != Noise.NormalizeMode.Global)
         {
             Debug.LogError("[TerrainGenerator] Roads require normalizeMode Global. Local normalises each chunk against its own range, so the layout's graded road heights will not match the terrain the chunks actually build.", this);
             return false;
@@ -240,6 +475,14 @@ public class TerrainGenerator : MonoBehaviour
 
         colliderLODIndex = Mathf.Clamp(colliderLODIndex, 0, detailLevels.Length - 1);
         return true;
+    }
+
+    void HandleChunkHeightMapReady(TerrainChunk chunk)
+    {
+        if (OnChunkHeightMapReady != null)
+        {
+            OnChunkHeightMapReady(chunk);
+        }
     }
 
     void OnChunkReady(TerrainChunk chunk)
@@ -340,6 +583,41 @@ public class TerrainGenerator : MonoBehaviour
         for (int i = 0; i < chunkList.Count; i++)
         {
             chunkList[i].UpdateLevelOfDetail();
+        }
+    }
+
+    /// <summary>Edit-mode stand-in for the play-mode events, which have no listeners because OnEnable does not run outside play mode.</summary>
+    void NotifyCompanions(bool rebuild)
+    {
+        MonoBehaviour[] behaviours = GetComponents<MonoBehaviour>();
+        for (int i = 0; i < behaviours.Length; i++)
+        {
+            IWorldCompanion companion = behaviours[i] as IWorldCompanion;
+            if (companion == null || !behaviours[i].enabled)
+            {
+                continue;
+            }
+
+            if (rebuild)
+            {
+                companion.RebuildForWorld();
+            }
+            else
+            {
+                companion.ClearForWorld();
+            }
+        }
+    }
+
+    static void DestroyObject(UnityEngine.Object target)
+    {
+        if (Application.isPlaying)
+        {
+            Destroy(target);
+        }
+        else
+        {
+            DestroyImmediate(target);
         }
     }
 }

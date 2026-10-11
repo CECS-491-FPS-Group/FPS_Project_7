@@ -173,8 +173,8 @@ public class TerrainSpawnPlacer : MonoBehaviour {
 	float FallRecoveryHeight {
 		get {
 			float lowest = 0f;
-			if (terrainGenerator != null && terrainGenerator.heightMapSettings != null) {
-				lowest = terrainGenerator.heightMapSettings.minHeight;
+			if (terrainGenerator != null && terrainGenerator.ActiveHeightSettings != null) {
+				lowest = terrainGenerator.ActiveHeightSettings.minHeight;
 			}
 			return lowest - Mathf.Max(1f, fallRecoveryDepth);
 		}
@@ -182,11 +182,11 @@ public class TerrainSpawnPlacer : MonoBehaviour {
 
 	/// <summary>Pulls an XZ position inside the generated grid, leaving a margin off the edge.</summary>
 	Vector3 ClampToWorld(Vector3 position) {
-		if (terrainGenerator == null || terrainGenerator.worldSettings == null || terrainGenerator.MeshWorldSize <= 0f) {
+		if (terrainGenerator == null || terrainGenerator.ActiveWorldSettings == null || terrainGenerator.MeshWorldSize <= 0f) {
 			return position;
 		}
 
-		Rect bounds = terrainGenerator.worldSettings.WorldRect(terrainGenerator.MeshWorldSize);
+		Rect bounds = terrainGenerator.ActiveWorldSettings.WorldRect(terrainGenerator.MeshWorldSize);
 		float margin = Mathf.Min(bounds.width, bounds.height) * 0.05f;
 
 		return new Vector3(

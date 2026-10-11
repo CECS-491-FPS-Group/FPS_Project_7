@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>Invisible walls around the generated grid.</summary>
 [DisallowMultipleComponent]
-public class WorldBoundary : MonoBehaviour
+public class WorldBoundary : MonoBehaviour, IWorldCompanion
 {
     public TerrainGenerator terrainGenerator;
 
@@ -29,7 +29,7 @@ public class WorldBoundary : MonoBehaviour
 
     public bool HasBounds
     {
-        get { return terrainGenerator != null && terrainGenerator.worldSettings != null && terrainGenerator.MeshWorldSize > 0f; }
+        get { return terrainGenerator != null && terrainGenerator.ActiveWorldSettings != null && terrainGenerator.MeshWorldSize > 0f; }
     }
 
     void Awake()
@@ -49,6 +49,7 @@ public class WorldBoundary : MonoBehaviour
         if (terrainGenerator != null && rebuildOnGenerationComplete)
         {
             terrainGenerator.OnWorldGenerationComplete += Build;
+            terrainGenerator.OnCleared += Clear;
         }
     }
 
@@ -57,6 +58,7 @@ public class WorldBoundary : MonoBehaviour
         if (terrainGenerator != null)
         {
             terrainGenerator.OnWorldGenerationComplete -= Build;
+            terrainGenerator.OnCleared -= Clear;
         }
     }
 
@@ -75,7 +77,7 @@ public class WorldBoundary : MonoBehaviour
             return false;
         }
 
-        Rect world = terrainGenerator.worldSettings.WorldRect(terrainGenerator.MeshWorldSize);
+        Rect world = terrainGenerator.ActiveWorldSettings.WorldRect(terrainGenerator.MeshWorldSize);
         bounds = Rect.MinMaxRect(world.xMin + inset, world.yMin + inset, world.xMax - inset, world.yMax - inset);
 
         return bounds.width > 0f && bounds.height > 0f;
@@ -92,7 +94,7 @@ public class WorldBoundary : MonoBehaviour
             return;
         }
 
-        HeightMapSettings heightSettings = terrainGenerator.heightMapSettings;
+        HeightMapSettings heightSettings = terrainGenerator.ActiveHeightSettings;
         float bottom = (heightSettings != null ? heightSettings.minHeight : 0f) - wallDepth;
         float top = (heightSettings != null ? heightSettings.maxHeight : 100f) + wallHeight;
         float centreY = (bottom + top) * 0.5f;
@@ -121,6 +123,18 @@ public class WorldBoundary : MonoBehaviour
         CreateWall(layer, "Boundary -Z",
             new Vector3(bounds.center.x, centreY, bounds.yMin - half),
             new Vector3(bounds.width + wallThickness * 2f, sizeY, wallThickness));
+
+        GeneratedObjects.MarkTree(host);
+    }
+
+    public void RebuildForWorld()
+    {
+        Build();
+    }
+
+    public void ClearForWorld()
+    {
+        Clear();
     }
 
     public void Clear()
@@ -161,7 +175,7 @@ public class WorldBoundary : MonoBehaviour
             return;
         }
 
-        HeightMapSettings heightSettings = terrainGenerator.heightMapSettings;
+        HeightMapSettings heightSettings = terrainGenerator.ActiveHeightSettings;
         float bottom = (heightSettings != null ? heightSettings.minHeight : 0f) - wallDepth;
         float top = (heightSettings != null ? heightSettings.maxHeight : 100f) + wallHeight;
 

@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>One ground material and the rules for where it appears.</summary>
+[Serializable]
+public class SurfaceLayer
+{
+    public string name = "Layer";
+
+    [Tooltip("RGB colour with height (displacement) in alpha. Built by Tools > Map > Pack Terrain Textures.")]
+    public Texture2D albedoHeight;
+    [Tooltip("Tangent-space normal map, OpenGL convention, imported as linear BC5.")]
+    public Texture2D normal;
+
+    public Color tint = Color.white;
+    [Tooltip("Metres covered by one repeat of the texture.")]
+    [Min(0.1f)]
+    public float tileSize = 4f;
+    [Range(0f, 1f)]
+    public float smoothness = 0.08f;
+    [Range(0f, 2f)]
+    public float normalStrength = 1f;
+
+    [Header("Height band (0 = lowest possible terrain, 1 = highest)")]
+    [Range(0f, 1f)]
+    public float heightStart = 0f;
+    [Range(0f, 1f)]
+    public float heightEnd = 1f;
+    [Range(0.001f, 0.5f)]
+    public float heightBlend = 0.06f;
+
+    [Header("Slope band (degrees)")]
+    [Range(0f, 90f)]
+    public float slopeStart = 0f;
+    [Range(0f, 90f)]
+    public float slopeEnd = 90f;
+    [Range(0.5f, 30f)]
+    public float slopeBlend = 6f;
+
+    [Header("Shore")]
+    [Tooltip("When above zero, the layer only appears within this many metres of the water line. Use for beaches and mud banks.")]
+    [Min(0f)]
+    public float shoreBand = 0f;
+
+    [Header("Breakup")]
+    [Tooltip("How strongly world-space noise wobbles this layer's height and slope edges, so boundaries look organic.")]
+    [Range(0f, 1f)]
+    public float noiseBreakup = 0.35f;
+    [Tooltip("Overall weight. Raise to let this layer win where bands overlap.")]
+    [Range(0f, 4f)]
+    public float strength = 1f;
+}
+
+/// <summary>Ground materials and blending rules for one climate. Feeds the Custom/TerrainURP shader.</summary>
+[CreateAssetMenu(menuName = "Map/Terrain Surface Set")]
+public class TerrainSurfaceSet : ScriptableObject
+{
+    public const int MaxLayers = 8;
+
+    public SurfaceLayer[] layers = new SurfaceLayer[0];
+
+    [Header("Roads and pads")]
+    [Tooltip("Layer painted on carved road shoulders and building pads. -1 disables the paint.")]
+    public int roadLayer = -1;
+    public Color roadTint = new Color(0.55f, 0.52f, 0.48f);
+    [Range(0f, 1f)]
+    public float roadTintStrength = 0.2f;
+
+    [Header("Blending")]
+    [Tooltip("Height-map contrast used when layers overlap. Small values give crisp, rock-between-grass transitions.")]
+    [Range(0.01f, 1f)]
+    public float heightBlendDepth = 0.15f;
+    [Tooltip("Size in metres of the low-frequency colour variation that hides tiling.")]
+    public float macroScale = 140f;
+    [Range(0f, 0.5f)]
+    public float macroStrength = 0.14f;
+
+    [Header("Shoreline")]
+    [Tooltip("Metres above the water line that read as wet: darker and glossier.")]
+    public float wetBand = 1.2f;
+    [Range(0f, 1f)]
+    public float wetness = 0.55f;
+
+    static readonly Dictionary<TerrainSurfaceSet, Texture[]> arrayCache = new Dictionary<TerrainSurfaceSet, Texture[]>();
+
+    static readonly int AlbedoArrayId = Shader.PropertyToID("_AlbedoArray");
+    static readonly int NormalArrayId = Shader.PropertyToID("_NormalArray");
+    static readonly int LayerCountId = Shader.PropertyToID("_LayerCount");
+    static readonly int LayerTintId = Shader.PropertyToID("_LayerTint");
+    static readonly int LayerHeightId = Shader.PropertyToID("_LayerHeight");
+    static readonly int LayerSlopeId = Shader.PropertyToID("_LayerSlope");
+    static readonly int LayerParamsId = Shader.PropertyToID("_LayerParams");
+    static readonly int MinHeightId = Shader.PropertyToID("_MinHeight");
+    static readonly int MaxHeightId = Shader.PropertyToID("_MaxHeight");
+    static readonly int SeaLevelId = Shader.PropertyToID("_SeaLevel");
+    static readonly int RoadLayerId = Shader.PropertyToID("_RoadLayer");
+    static readonly int RoadTintId = Shader.PropertyToID("_RoadTint");
+    static readonly int HeightBlendDepthId = Shader.PropertyToID("_HeightBlendDepth");
+    static readonly int MacroId = Shader.PropertyToID("_Macro");
+    static readonly int WetId = Shader.PropertyToID("_Wet");
+
+    public int LayerCount
+    {
+        get { return layers == null ? 0 : Mathf.Min(layers.Length, MaxLayers); }
+    }
+
+    /// <summary>Pushes textures and rules into the terrain material. Heights are in world metres for the current match.</summary>
+    public void ApplyToMaterial(Material material, float minHeight, float maxHeight, float seaLevel)
+    {
+        if (material == null)
+        {
+            return;
+        }
+
+        int count = LayerCount;
+        Texture[] arrays = GetArrays();
+        if (arrays != null)
+        {
+            material.SetTexture(AlbedoArrayId, arrays[0]);
+            material.SetTexture(NormalArrayId, arrays[1]);
+        }
+
+        Vector4[] tint = new Vector4[MaxLayers];
+        Vector4[] height = new Vector4[MaxLayers];
+        Vector4[] slope = new Vector4[MaxLayers];
+        Vector4[] parameters = new Vector4[MaxLayers];
+
+        for (int i = 0; i < count; i++)
+        {
+            SurfaceLayer layer = layers[i];
+            Color linearTint = layer.tint.linear;
+            tint[i] = new Vector4(linearTint.r, linearTint.g, linearTint.b, layer.strength);
+            height[i] = new Vector4(layer.heightStart, Mathf.Max(layer.heightStart, layer.heightEnd), layer.heightBlend, layer.shoreBand);
+            slope[i] = new Vector4(layer.slopeStart, Mathf.Max(layer.slopeStart, layer.slopeEnd), layer.slopeBlend, layer.noiseBreakup);
+            parameters[i] = new Vector4(1f / Mathf.Max(0.1f, layer.tileSize), layer.smoothness, layer.normalStrength, 0f);
+        }
+
+        material.SetFloat(LayerCountId, count);
+        material.SetVectorArray(LayerTintId, tint);
+        material.SetVectorArray(LayerHeightId, height);
+        material.SetVectorArray(LayerSlopeId, slope);
+        material.SetVectorArray(LayerParamsId, parameters);
+        material.SetFloat(MinHeightId, minHeight);
+        material.SetFloat(MaxHeightId, Mathf.Max(minHeight + 0.01f, maxHeight));
+        material.SetFloat(SeaLevelId, seaLevel);
+        material.SetFloat(RoadLayerId, roadLayer >= 0 && roadLayer < count ? roadLayer : -1);
+        Color road = roadTint.linear;
+        material.SetVector(RoadTintId, new Vector4(road.r, road.g, road.b, roadTintStrength));
+        material.SetFloat(HeightBlendDepthId, heightBlendDepth);
+        material.SetVector(MacroId, new Vector4(1f / Mathf.Max(1f, macroScale), macroStrength, 0f, 0f));
+        material.SetVector(WetId, new Vector4(wetBand, wetness, 0f, 0f));
+    }
+
+    /// <summary>Albedo-height and normal arrays, built once per set and reused across matches.</summary>
+    public Texture[] GetArrays()
+    {
+        Texture[] arrays;
+        if (arrayCache.TryGetValue(this, out arrays) && arrays[0] != null && arrays[1] != null)
+        {
+            return arrays;
+        }
+
+        int count = LayerCount;
+        if (count == 0)
+        {
+            return null;
+        }
+
+        Texture2D[] albedo = new Texture2D[count];
+        Texture2D[] normals = new Texture2D[count];
+        for (int i = 0; i < count; i++)
+        {
+            albedo[i] = layers[i].albedoHeight;
+            normals[i] = layers[i].normal;
+        }
+
+        arrays = new[]
+        {
+            TextureArrayBuilder.Build(name + " Albedo", albedo, false, TextureArrayBuilder.Fallback.Grey),
+            TextureArrayBuilder.Build(name + " Normal", normals, true, TextureArrayBuilder.Fallback.FlatNormal)
+        };
+        arrayCache[this] = arrays;
+        return arrays;
+    }
+
+    /// <summary>Drops cached arrays, for example after textures are re-imported in the editor.</summary>
+    public void ReleaseArrays()
+    {
+        Texture[] arrays;
+        if (arrayCache.TryGetValue(this, out arrays))
+        {
+            for (int i = 0; i < arrays.Length; i++)
+            {
+                if (arrays[i] != null)
+                {
+                    if (Application.isPlaying)
+                    {
+                        Destroy(arrays[i]);
+                    }
+                    else
+                    {
+                        DestroyImmediate(arrays[i]);
+                    }
+                }
+            }
+            arrayCache.Remove(this);
+        }
+    }
+
+    void OnValidate()
+    {
+        ReleaseArrays();
+    }
+}

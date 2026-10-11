@@ -38,8 +38,21 @@ public static class GenerationScheduler
         get { return Volatile.Read(ref outstanding); }
     }
 
+    /// <summary>When true, Request runs the job and its callback immediately on the calling thread. Editor tools set this to build a whole world without play mode.</summary>
+    public static bool RunSynchronously;
+
     public static void Request(Func<object> generate, Action<object> callback)
     {
+        if (RunSynchronously)
+        {
+            object immediate = generate();
+            if (immediate != null)
+            {
+                callback(immediate);
+            }
+            return;
+        }
+
         EnsureStarted();
         Interlocked.Increment(ref outstanding);
 
