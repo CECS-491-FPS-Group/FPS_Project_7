@@ -29,7 +29,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 37235f18ab4a33a44a5d29d29286b6de, type: 2}
   - {fileID: 2100000, guid: b68342a041647f742b51d3fd352593c3, type: 2}
   - {fileID: 2100000, guid: 4d391e7eb47cb6e488b6e994a44db4c0, type: 2}
-  floorMaterial: {fileID: 2100000, guid: b68342a041647f742b51d3fd352593c3, type: 2}
-  roofMaterial: {fileID: 2100000, guid: b68342a041647f742b51d3fd352593c3, type: 2}
+  floorMaterial: {fileID: 2100000, guid: a8ecdcfa52b8cb8438c83ed10de65c5d, type: 2}
+  roofMaterial: {fileID: 2100000, guid: a8ecdcfa52b8cb8438c83ed10de65c5d, type: 2}
   rubbleMaterial: {fileID: 2100000, guid: b68342a041647f742b51d3fd352593c3, type: 2}
-  textureScale: 2.7
+  textureScale: 3

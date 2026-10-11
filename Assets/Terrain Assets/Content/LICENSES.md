@@ -259,4 +259,11 @@ tree,island_tree_02,leaves_alpha,https://dl.polyhaven.org/file/ph-assets/Models/
 tree,island_tree_02,leaves_arm,https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/island_tree_02/island_tree_02_leaves_arm_1k.jpg,489476
 tree,island_tree_02,leaves_diff,https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/island_tree_02/island_tree_02_leaves_diff_1k.jpg,191886
 tree,island_tree_02,leaves_nor_gl,https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/island_tree_02/island_tree_02_leaves_nor_gl_1k.jpg,379443
+terrain,quarry_wall,diff,https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/quarry_wall/quarry_wall_diff_1k.jpg,957172
+terrain,quarry_wall,nor_gl,https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/quarry_wall/quarry_wall_nor_gl_1k.jpg,1079488
+terrain,quarry_wall,arm,https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/quarry_wall/quarry_wall_arm_1k.jpg,824841
+terrain,rock_surface,diff,https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_surface/rock_surface_diff_1k.jpg,886291
+terrain,rock_surface,nor_gl,https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_surface/rock_surface_nor_gl_1k.jpg,1152344
+terrain,rock_surface,arm,https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_surface/rock_surface_arm_1k.jpg,775175
+hdri,kloofendal_38d_partly_cloudy_puresky,hdr,https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_38d_partly_cloudy_puresky_2k.hdr,5294817
 ```

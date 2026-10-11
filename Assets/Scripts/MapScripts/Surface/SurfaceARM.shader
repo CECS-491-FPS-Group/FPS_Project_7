@@ -28,6 +28,7 @@ Shader "Custom/SurfaceARM"
         [Enum(Height,0,VertexAlpha,1)] _WindSource ("Wind Weight Source", Float) = 1
         _WindHeight ("Wind Full Height (m)", Float) = 2
         _WindAmount ("Wind Amount", Range(0, 2)) = 1
+        _Grime ("Weathering (world-space dirt and streaks)", Range(0, 1)) = 0
     }
 
     SubShader
@@ -59,6 +60,7 @@ Shader "Custom/SurfaceARM"
             float _WindSource;
             float _WindHeight;
             float _WindAmount;
+            float _Grime;
         CBUFFER_END
 
         // Set once per match by ClimateAtmosphere: x strength, y speed.
@@ -84,6 +86,40 @@ Shader "Custom/SurfaceARM"
             positionOS += offset * weight * weight * strength;
         #endif
             return positionOS;
+        }
+
+        float GrimeHash(float2 p)
+        {
+            p = frac(p * float2(127.1, 311.7));
+            p += dot(p, p + 19.19);
+            return frac(p.x * p.y);
+        }
+
+        float GrimeNoise(float2 p)
+        {
+            float2 i = floor(p);
+            float2 f = frac(p);
+            float2 u = f * f * (3.0 - 2.0 * f);
+            return lerp(lerp(GrimeHash(i), GrimeHash(i + float2(1, 0)), u.x),
+                        lerp(GrimeHash(i + float2(0, 1)), GrimeHash(i + float2(1, 1)), u.x), u.y);
+        }
+
+        // How dirty a point on a building is (0..1): rain streaks running down walls, blotches, a splash zone near the
+        // ground and dirt collecting on upward faces. World-space, so it never repeats with the texture tiling.
+        float Weathering(float3 positionWS, float3 normalWS, float pivotY)
+        {
+            float above = positionWS.y - pivotY;
+            float2 wallDir = normalize(float2(-normalWS.z, normalWS.x) + 1e-5);
+            float along = dot(positionWS.xz, wallDir);
+            float streaks = GrimeNoise(float2(along * 1.4, positionWS.y * 0.11)) * 0.7 + GrimeNoise(float2(along * 4.1, positionWS.y * 0.35)) * 0.3;
+            float blotch = GrimeNoise(positionWS.xz * 0.19 + positionWS.y * 0.23) * 0.6 + GrimeNoise(positionWS.xz * 0.83 + positionWS.y * 0.71) * 0.4;
+            float vertical = 1.0 - abs(normalWS.y);
+            float ground = 1.0 - saturate(above / 1.3);
+            float dirt = smoothstep(0.5, 0.85, streaks) * 0.75 * vertical
+                       + smoothstep(0.45, 0.9, blotch) * 0.55
+                       + ground * ground * 0.6 * vertical
+                       + saturate(normalWS.y) * 0.3 * blotch;
+            return saturate(dirt) * _Grime;
         }
 
         float SampleAlpha(float2 uv)
@@ -136,6 +172,7 @@ Shader "Custom/SurfaceARM"
                 float2 uv         : TEXCOORD3;
                 float4 colour     : TEXCOORD4;
                 float  fogCoord   : TEXCOORD5;
+                float  pivotY     : TEXCOORD6;
             };
 
             Varyings vert(Attributes IN)
@@ -152,6 +189,7 @@ Shader "Custom/SurfaceARM"
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
                 OUT.colour = IN.colour;
                 OUT.fogCoord = ComputeFogFactor(pos.positionCS.z);
+                OUT.pivotY = TransformObjectToWorld(float3(0, 0, 0)).y;
                 return OUT;
             }
 
@@ -180,6 +218,14 @@ Shader "Custom/SurfaceARM"
                 float3 tangentWS = normalize(IN.tangentWS.xyz);
                 float3 bitangentWS = cross(normalWS, tangentWS) * IN.tangentWS.w * sign;
                 normalWS = normalize(TransformTangentToWorld(normalTS, float3x3(tangentWS, bitangentWS, normalWS)));
+
+                [branch]
+                if (_Grime > 0)
+                {
+                    float dirt = Weathering(IN.positionWS, normalize(IN.normalWS) * sign, IN.pivotY);
+                    albedo = lerp(albedo, albedo * float3(0.5, 0.46, 0.4), dirt);
+                    roughness = saturate(roughness + dirt * 0.2);
+                }
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = IN.positionWS;

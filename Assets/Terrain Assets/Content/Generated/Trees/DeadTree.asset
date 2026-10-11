@@ -24,7 +24,7 @@ MonoBehaviour:
   cardsPerBranch: 0
   cardSize: 1
   droop: 0.2
-  barkMaterial: {fileID: 2100000, guid: 5f0bb3813ba7be94588f74eb2d659b4e, type: 2}
+  barkMaterial: {fileID: 2100000, guid: 2aac325255cc47d4a9ef3be0c66ad974, type: 2}
   leafMaterial: {fileID: 0}
   barkTile: 2
   leafTintVariation: 0.18

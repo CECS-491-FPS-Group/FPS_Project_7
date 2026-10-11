@@ -133,6 +133,10 @@ public static partial class ClimateContentBuilder
         public float NormalStrength = 1f;
         public float Cutoff = 0.45f;
         public float VertexColour = 1f;
+        /// <summary>Weathering amount for Custom/SurfaceARM (buildings).</summary>
+        public float Grime;
+        /// <summary>Suffix for the material asset name, so two differently tinted materials from one texture set get separate assets.</summary>
+        public string Variant;
     }
 
     static Material Mat(string name, Texture2D albedo, Texture2D normal, Texture2D arm, Texture2D alpha, MatOptions options)
@@ -154,6 +158,7 @@ public static partial class ClimateContentBuilder
         material.SetFloat("_NormalStrength", options.NormalStrength);
         material.SetFloat("_Roughness", options.Roughness);
         material.SetFloat("_VertexColourStrength", options.VertexColour);
+        material.SetFloat("_Grime", options.Grime);
         Keyword(material, "_ARMMAP", "_UseARM", arm != null);
         material.SetTexture("_ARMMap", arm);
         Keyword(material, "_ALPHAMAP", "_UseAlphaMap", alpha != null);
@@ -182,20 +187,25 @@ public static partial class ClimateContentBuilder
         }
     }
 
-    /// <summary>Material from a Surfaces/&lt;id&gt; texture set. <paramref name="metres"/> is the real-world size of one repeat.</summary>
+    /// <summary>Material from a Surfaces/&lt;id&gt; texture set. Set options.Variant when the same textures are also used with a different tint.</summary>
     static Material SurfaceMat(string id, MatOptions options = null)
     {
         options = options ?? new MatOptions();
         string folder = Content + "Surfaces/" + id + "/";
-        return Mat("Surface_" + id, Tex(folder + id + "_diff.jpg"), Tex(folder + id + "_nor.jpg"),
+        return Mat("Surface_" + id + VariantSuffix(options), Tex(folder + id + "_diff.jpg"), Tex(folder + id + "_nor.jpg"),
             FirstTex(folder + id + "_arm.jpg", folder + id + "_arm.png"), null, options);
+    }
+
+    static string VariantSuffix(MatOptions options)
+    {
+        return string.IsNullOrEmpty(options.Variant) ? "" : "_" + options.Variant;
     }
 
     static Material GroundMat(string id, MatOptions options = null)
     {
         options = options ?? new MatOptions();
         string folder = Content + "Ground/" + id + "/";
-        return Mat("Ground_" + id, Tex(folder + id + "_diff.jpg"), Tex(folder + id + "_nor.jpg"),
+        return Mat("Ground_" + id + VariantSuffix(options), Tex(folder + id + "_diff.jpg"), Tex(folder + id + "_nor.jpg"),
             FirstTex(folder + id + "_arm.jpg", folder + id + "_arm.png"), null, options);
     }
 
@@ -208,7 +218,8 @@ public static partial class ClimateContentBuilder
             Colour = tint
         };
         Material material = GroundMat(groundId, options);
-        string path = MaterialsFolder + "Road_" + groundId + ".mat";
+        // One asset per distinct look: climates sharing a road texture keep their own width and tint.
+        string path = MaterialsFolder + "Road_" + groundId + "_" + Mathf.RoundToInt(roadWidth) + "m_" + ColorUtility.ToHtmlStringRGB(tint) + ".mat";
         Material road = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (road == null)
         {

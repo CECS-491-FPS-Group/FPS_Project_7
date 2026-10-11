@@ -121,16 +121,19 @@ public static class FoliageTextureBaker
             DrawStem(canvas, centre, centre + direction * 380f, 3.5f, new Color(0.27f, 0.21f, 0.15f, 1f));
         }
 
-        int count = 120;
+        // Many smaller leaves spread over the whole disc, centre included, so a crown made of these cards reads as foliage rather than
+        // as a ring of rosettes.
+        int count = 260;
         for (int i = 0; i < count; i++)
         {
             Sprite leaf = leaves[rng.NextInt(0, leaves.Count)];
-            float radius = Mathf.Sqrt(rng.NextFloat()) * 340f;
+            float radius = Mathf.Sqrt(rng.NextFloat()) * 370f;
             float theta = rng.NextFloat() * 360f;
             Vector2 anchor = centre + Rotate(Vector2.up, theta) * radius;
-            // Leaves point outward from the centre with some scatter.
-            float angle = theta + rng.NextFloat(-40f, 40f);
-            float length = Mathf.Lerp(140f, 215f, rng.NextFloat());
+            // Leaves point outward with wide scatter; near the centre they point anywhere.
+            float scatter = radius < 110f ? 180f : 65f;
+            float angle = theta + rng.NextFloat(-scatter, scatter);
+            float length = Mathf.Lerp(100f, 160f, rng.NextFloat());
             // Later leaves sit in front, so they are drawn a little brighter.
             float shade = Mathf.Lerp(0.7f, 1.05f, i / (float)count) * Lerp(0.92f, 1.04f, rng.NextFloat());
             Stamp(canvas, diffuse, alpha, normal, leaf, anchor, angle, length, shade);

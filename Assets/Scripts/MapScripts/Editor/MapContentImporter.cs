@@ -30,6 +30,13 @@ public class MapContentImporter : AssetPostprocessor
             importer.textureType = TextureImporterType.Default;
             importer.textureShape = TextureImporterShape.TextureCube;
             importer.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
+            // The sky doubles as the reflection source. Glossy convolution prefilters each mip for its roughness; with plain
+            // box-filtered mips the sun stays a tiny, extremely bright spot and rough ground flickers with white glints.
+            TextureImporterSettings cubeSettings = new TextureImporterSettings();
+            importer.ReadTextureSettings(cubeSettings);
+            cubeSettings.cubemapConvolution = TextureImporterCubemapConvolution.Specular;
+            cubeSettings.seamlessCubemap = true;
+            importer.SetTextureSettings(cubeSettings);
             importer.sRGBTexture = false;
             importer.mipmapEnabled = true;
             importer.maxTextureSize = 2048;
@@ -96,7 +103,8 @@ public class MapContentImporter : AssetPostprocessor
         }
 
         importer.textureType = TextureImporterType.Default;
-        importer.sRGBTexture = true;
+        // The grass card is a greyscale shading mask that Custom/Grass multiplies with its own colours, so it is read as linear data.
+        importer.sRGBTexture = !file.StartsWith("grassblades");
         importer.alphaSource = file.EndsWith("_albedo") ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
         importer.alphaIsTransparency = file.EndsWith("_albedo");
         if (ground)

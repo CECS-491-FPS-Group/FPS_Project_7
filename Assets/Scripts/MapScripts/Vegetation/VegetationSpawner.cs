@@ -96,6 +96,42 @@ public class VegetationSpawner : MonoBehaviour, IWorldCompanion
         get { return grass; }
     }
 
+    /// <summary>The placed instance of a kind (optionally a named prototype) closest to a point. Used by tools that frame vegetation for screenshots.</summary>
+    public bool TryFindNearest(VegetationKind kind, string prototypeName, Vector3 point, out VegetationInstance found)
+    {
+        found = default(VegetationInstance);
+        float best = float.MaxValue;
+        for (int i = 0; i < runtimes.Length && i < stores.Length; i++)
+        {
+            VegetationPrototype source = runtimes[i].Source;
+            if (source.kind != kind || !string.IsNullOrEmpty(prototypeName) && source.name != prototypeName)
+            {
+                continue;
+            }
+            foreach (VegetationInstance instance in stores[i].Instances)
+            {
+                float distance = (instance.Position - point).sqrMagnitude;
+                if (distance < best)
+                {
+                    best = distance;
+                    found = instance;
+                }
+            }
+        }
+        return best < float.MaxValue;
+    }
+
+    /// <summary>Names of the prototypes in the active set, in draw order.</summary>
+    public string[] PrototypeNames()
+    {
+        string[] names = new string[runtimes.Length];
+        for (int i = 0; i < runtimes.Length; i++)
+        {
+            names[i] = runtimes[i].Source.kind + ":" + runtimes[i].Source.name;
+        }
+        return names;
+    }
+
     void Awake()
     {
         if (terrainGenerator == null)

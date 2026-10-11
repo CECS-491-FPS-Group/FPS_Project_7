@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Road_damp_beach_sand
+  m_Name: Surface_bark_brown_02_Dead
   m_Shader: {fileID: 4800000, guid: d5f16dcb24199f840ab80b1747c2d843, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -17,7 +17,7 @@ Material:
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2000
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -25,7 +25,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _ARMMap:
-        m_Texture: {fileID: 2800000, guid: 2d04591fe63e6b64d960749a3e168534, type: 3}
+        m_Texture: {fileID: 2800000, guid: d42ac85ea61357544b2abd7f5234f037, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _AlphaMap:
@@ -33,11 +33,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: cb0dbcdb2d5be794eb67276dfd1cb027, type: 3}
-        m_Scale: {x: 4, y: 3.2}
+        m_Texture: {fileID: 2800000, guid: 763c1b96079989345bc70244c7f67a82, type: 3}
+        m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMap:
-        m_Texture: {fileID: 2800000, guid: da0394eaf4a66024fbf7d260a7b44ecf, type: 3}
+        m_Texture: {fileID: 2800000, guid: b0765b96164c22542ab0259b0c08a109, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -45,6 +45,7 @@ Material:
     - _AlphaClip: 0
     - _Cull: 2
     - _Cutoff: 0.45
+    - _Grime: 0
     - _NormalStrength: 1
     - _OcclusionStrength: 1
     - _Roughness: 0.8
@@ -57,6 +58,6 @@ Material:
     - _WindHeight: 2
     - _WindSource: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.97, b: 0.9, a: 1}
+    - _BaseColor: {r: 0.62, g: 0.6, b: 0.58, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

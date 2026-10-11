@@ -19,7 +19,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: 7f4b7609905f7304f967b4ff4b4f4a31, type: 3}
     tint: {r: 0.93, g: 1, b: 0.88, a: 1}
     tileSize: 2.4
-    smoothness: 0.2
+    smoothness: 0.12
     normalStrength: 1
     heightStart: 0
     heightEnd: 1
@@ -51,12 +51,12 @@ MonoBehaviour:
     patchScale: 32
     noiseBreakup: 0.35
     strength: 1.2
-  - name: grass_path_2
-    albedo: {fileID: 2800000, guid: e96a744c6b17c404db684c33a9b7adb0, type: 3}
-    normal: {fileID: 2800000, guid: 5e0be9472ca32294b9b82d0280bdd42b, type: 3}
-    arm: {fileID: 2800000, guid: f2cd5becadb11ee4a93835e9c65df4fe, type: 3}
+  - name: forrest_ground_01
+    albedo: {fileID: 2800000, guid: e6fdeebd19d0cda419bf76ce94788478, type: 3}
+    normal: {fileID: 2800000, guid: 57cfd68ce7b13234ea46e1908cc777f7, type: 3}
+    arm: {fileID: 2800000, guid: 3daf448ab6854b3418e7df312154f2de, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
-    tileSize: 1.8
+    tileSize: 2.8
     smoothness: 0.38
     normalStrength: 1
     heightStart: 0
@@ -66,10 +66,10 @@ MonoBehaviour:
     slopeEnd: 22
     slopeBlend: 6
     shoreBand: 0
-    patchCoverage: 0.1
-    patchScale: 14
+    patchCoverage: 0.2
+    patchScale: 18
     noiseBreakup: 0.35
-    strength: 1.4
+    strength: 1.3
   - name: mud_forest
     albedo: {fileID: 2800000, guid: 0cebfa1d1c9560e4c9bcb80fc2865b25, type: 3}
     normal: {fileID: 2800000, guid: c64316ec81ea55344906dbb4a9254522, type: 3}
@@ -93,8 +93,8 @@ MonoBehaviour:
     albedo: {fileID: 2800000, guid: ffa5ad43b462a3840934285b4b56b16e, type: 3}
     normal: {fileID: 2800000, guid: 358976b01a7479e478ac33e33715fd44, type: 3}
     arm: {fileID: 2800000, guid: b34213912c36354488f230f815eab22b, type: 3}
-    tint: {r: 1, g: 1, b: 1, a: 1}
-    tileSize: 7
+    tint: {r: 0.82, g: 0.84, b: 0.8, a: 1}
+    tileSize: 16
     smoothness: 0.38
     normalStrength: 1
     heightStart: 0
