@@ -44,6 +44,7 @@ Shader "Custom/TerrainURP"
         float4 _LayerHeight[MAX_LAYERS]; // start01, end01, blend01, shore band (m)
         float4 _LayerSlope[MAX_LAYERS];  // start deg, end deg, blend deg, noise breakup
         float4 _LayerParams[MAX_LAYERS]; // 1/tile size, smoothness, normal strength, unused
+        float4 _LayerPatch[MAX_LAYERS];  // 1/patch size, coverage, offset, unused
 
         float  _MinHeight;
         float  _MaxHeight;
@@ -58,6 +59,9 @@ Shader "Custom/TerrainURP"
         SAMPLER(sampler_AlbedoArray);
         TEXTURE2D_ARRAY(_NormalArray);
         SAMPLER(sampler_NormalArray);
+        // R ambient occlusion (also the blend height), G roughness.
+        TEXTURE2D_ARRAY(_MaskArray);
+        SAMPLER(sampler_MaskArray);
 
         float Hash21(float2 p)
         {
@@ -98,7 +102,7 @@ Shader "Custom/TerrainURP"
         }
 
         // Rule-based weight of one layer before height blending.
-        float LayerWeight(int i, float h01, float slopeDeg, float aboveWater, float noise)
+        float LayerWeight(int i, float h01, float slopeDeg, float aboveWater, float noise, float2 positionXZ)
         {
             float4 hb = _LayerHeight[i];
             float4 sb = _LayerSlope[i];
@@ -116,6 +120,16 @@ Shader "Custom/TerrainURP"
                 w *= 1.0 - smoothstep(hb.w * 0.55, hb.w, shore);
             }
 
+            float4 patch = _LayerPatch[i];
+            if (patch.y < 0.999)
+            {
+                float n = ValueNoise(positionXZ * patch.x + patch.z) * 0.7 + ValueNoise(positionXZ * patch.x * 2.7 + patch.z * 1.3) * 0.3;
+                // Spread the bell-shaped noise out so coverage means the share of ground covered.
+                n = saturate((n - 0.5) / 0.34 * 0.5 + 0.5);
+                float threshold = 1.0 - patch.y;
+                w *= smoothstep(threshold - 0.08, threshold + 0.08, n);
+            }
+
             return w * _LayerTint[i].a;
         }
 
@@ -123,6 +137,7 @@ Shader "Custom/TerrainURP"
         {
             float4 albedoHeight;
             float3 normalWS;
+            float roughness;
         };
 
         // Samples one layer, top-down where the ground is flat and triplanar where it is steep.
@@ -142,7 +157,9 @@ Shader "Custom/TerrainURP"
                 uv.x *= axisSign.y >= 0 ? 1 : -1;
                 float4 near = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uv, i);
                 float4 far = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uv * _FarTilingScale + 0.37, i);
-                result.albedoHeight = lerp(near, far, farBlend * (0.55 + 0.25 * macroNoise));
+                float2 mask = SAMPLE_TEXTURE2D_ARRAY(_MaskArray, sampler_MaskArray, uv, i).rg;
+                result.albedoHeight = float4(lerp(near.rgb, far.rgb, farBlend * (0.55 + 0.25 * macroNoise)), mask.r);
+                result.roughness = mask.g;
 
                 float3 tn = UnpackRG(SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uv, i).rg, strength);
                 tn.x *= axisSign.y >= 0 ? 1 : -1;
@@ -160,7 +177,12 @@ Shader "Custom/TerrainURP"
             float4 aX = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvX, i);
             float4 aY = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvY, i);
             float4 aZ = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvZ, i);
-            result.albedoHeight = aX * blend.x + aY * blend.y + aZ * blend.z;
+            float2 mX = SAMPLE_TEXTURE2D_ARRAY(_MaskArray, sampler_MaskArray, uvX, i).rg;
+            float2 mY = SAMPLE_TEXTURE2D_ARRAY(_MaskArray, sampler_MaskArray, uvY, i).rg;
+            float2 mZ = SAMPLE_TEXTURE2D_ARRAY(_MaskArray, sampler_MaskArray, uvZ, i).rg;
+            float2 maskBlend = mX * blend.x + mY * blend.y + mZ * blend.z;
+            result.albedoHeight = float4((aX * blend.x + aY * blend.y + aZ * blend.z).rgb, maskBlend.r);
+            result.roughness = maskBlend.g;
 
             float3 tX = UnpackRG(SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvX, i).rg, strength);
             float3 tY = UnpackRG(SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvY, i).rg, strength);
@@ -210,7 +232,7 @@ Shader "Custom/TerrainURP"
             [unroll]
             for (int w = 0; w < MAX_LAYERS; w++)
             {
-                weights[w] = w < count ? LayerWeight(w, h01, slopeDeg, aboveWater, noise) : 0;
+                weights[w] = w < count ? LayerWeight(w, h01, slopeDeg, aboveWater, noise, positionWS.xz) : 0;
                 totalRule += weights[w];
             }
 
@@ -222,6 +244,7 @@ Shader "Custom/TerrainURP"
 
             float4 albedoHeight[MAX_LAYERS];
             float3 normals[MAX_LAYERS];
+            float roughs[MAX_LAYERS];
             float blended[MAX_LAYERS];
             float maxHeight = -1;
 
@@ -230,6 +253,7 @@ Shader "Custom/TerrainURP"
             {
                 albedoHeight[s] = 0;
                 normals[s] = normalWS;
+                roughs[s] = 1;
                 blended[s] = 0;
 
                 [branch]
@@ -238,6 +262,7 @@ Shader "Custom/TerrainURP"
                     LayerSample sampled = SampleLayer(s, positionWS, normalWS, blend, flat, farBlend, macroNoise);
                     albedoHeight[s] = sampled.albedoHeight;
                     normals[s] = sampled.normalWS;
+                    roughs[s] = sampled.roughness;
                     blended[s] = sampled.albedoHeight.a + saturate(weights[s]);
                     maxHeight = max(maxHeight, blended[s]);
                 }
@@ -256,7 +281,7 @@ Shader "Custom/TerrainURP"
                 float k = weights[b] > 0.002 ? max(blended[b] - floorHeight, 0) : 0;
                 albedo += albedoHeight[b].rgb * _LayerTint[b].rgb * k;
                 normalSum += normals[b] * k;
-                smoothness += _LayerParams[b].y * k;
+                smoothness += saturate((1.0 - roughs[b]) * _LayerParams[b].y) * k;
                 height += albedoHeight[b].a * k;
                 total += k;
             }
@@ -277,7 +302,7 @@ Shader "Custom/TerrainURP"
                 float3 roadAlbedo = lerp(road.albedoHeight.rgb * _LayerTint[roadLayer].rgb, _RoadTint.rgb, _RoadTint.a);
                 albedo = lerp(albedo, roadAlbedo, roadMask);
                 finalNormal = normalize(lerp(finalNormal, road.normalWS, roadMask));
-                smoothness = lerp(smoothness, _LayerParams[roadLayer].y, roadMask);
+                smoothness = lerp(smoothness, saturate((1.0 - road.roughness) * _LayerParams[roadLayer].y), roadMask);
                 height = lerp(height, road.albedoHeight.a, roadMask);
             }
 
@@ -317,6 +342,7 @@ Shader "Custom/TerrainURP"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ LIGHTMAP_ON
+            #pragma shader_feature_local _TERRAIN_DEBUG
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -354,6 +380,9 @@ Shader "Custom/TerrainURP"
             half4 frag(Varyings IN) : SV_Target
             {
                 TerrainSurface terrain = EvaluateTerrain(IN.positionWS, IN.normalWS, IN.surfaceMask);
+            #if defined(_TERRAIN_DEBUG)
+                return half4(terrain.smoothness, terrain.occlusion, 0, 1);
+            #endif
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = IN.positionWS;

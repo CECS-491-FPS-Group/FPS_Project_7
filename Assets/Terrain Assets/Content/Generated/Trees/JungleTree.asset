@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a1da4a3c36924b4d9bc1805beb80c96, type: 3}
+  m_Name: JungleTree
+  m_EditorClassIdentifier: Assembly-CSharp::TreeRecipe
+  form: 1
+  variants: 4
+  height: {x: 14, y: 22}
+  trunkRadius: 0.45
+  taper: 0.3
+  lean: 0.05
+  crownStart: 0.55
+  crownRadius: 5.5
+  branchCount: 10
+  cardsPerBranch: 14
+  cardSize: 2.8
+  droop: 0.1
+  barkMaterial: {fileID: 2100000, guid: 5f0bb3813ba7be94588f74eb2d659b4e, type: 2}
+  leafMaterial: {fileID: 2100000, guid: 85ef3533adb348a4eacd226b1a98f774, type: 2}
+  barkTile: 2
+  leafTintVariation: 0.18

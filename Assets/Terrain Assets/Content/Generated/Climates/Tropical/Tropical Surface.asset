@@ -1,0 +1,119 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3df78e3e0f0eb341964a72a985899df, type: 3}
+  m_Name: Tropical Surface
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
+  layers:
+  - name: brown_mud_leaves_01
+    albedo: {fileID: 2800000, guid: 31faded4f7a3956439203bc4d62294e6, type: 3}
+    normal: {fileID: 2800000, guid: f56f9efd7b1bb0945be9571e8821010c, type: 3}
+    arm: {fileID: 2800000, guid: 80ea8fa7d251b41499c6b734fabfe9b9, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.4
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 32
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.4
+    strength: 1
+  - name: Grass004
+    albedo: {fileID: 2800000, guid: fe64170b265de0e4d9390e91d4cfe479, type: 3}
+    normal: {fileID: 2800000, guid: ebfbe5427d182764da1874302142c205, type: 3}
+    arm: {fileID: 2800000, guid: 7f4b7609905f7304f967b4ff4b4f4a31, type: 3}
+    tint: {r: 0.82, g: 1.05, b: 0.75, a: 1}
+    tileSize: 2.4
+    smoothness: 0.2
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 28
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.45
+    patchScale: 30
+    noiseBreakup: 0.35
+    strength: 1.2
+  - name: Ground080
+    albedo: {fileID: 2800000, guid: 28af628bbc78ccf4f8c72ed1661dfaa2, type: 3}
+    normal: {fileID: 2800000, guid: 536cc4fcc4c69b348987589c67d3a62c, type: 3}
+    arm: {fileID: 2800000, guid: b6c77c3522a7dbb428e96b4d53dcf8f3, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3
+    smoothness: 0.3
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 3.5
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.5
+    strength: 2.2
+  - name: damp_beach_sand
+    albedo: {fileID: 2800000, guid: cb0dbcdb2d5be794eb67276dfd1cb027, type: 3}
+    normal: {fileID: 2800000, guid: da0394eaf4a66024fbf7d260a7b44ecf, type: 3}
+    arm: {fileID: 2800000, guid: 2d04591fe63e6b64d960749a3e168534, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.5
+    smoothness: 1.3
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 1.1
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 3
+  - name: seaside_rock
+    albedo: {fileID: 2800000, guid: 3a897584553f4d844be57851cc9a8f65, type: 3}
+    normal: {fileID: 2800000, guid: 059d69c840a1f404fa996f89069e7a7e, type: 3}
+    arm: {fileID: 2800000, guid: bb65d7c075354b54085c493985234b42, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 4
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 30
+    slopeEnd: 90
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 2
+  roadLayer: 2
+  roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
+  roadTintStrength: 0.2
+  roadEdge: {x: 0.45, y: 0.8}
+  heightBlendDepth: 0.15
+  macroScale: 150
+  macroStrength: 0.12
+  wetBand: 0.8
+  wetness: 0.4

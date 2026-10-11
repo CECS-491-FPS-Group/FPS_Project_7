@@ -31,6 +31,8 @@ public class VegetationPrototype
     public GameObject prefab;
     [Tooltip("Optional extra variants picked at random per instance.")]
     public GameObject[] variants = new GameObject[0];
+    [Tooltip("Generate trees procedurally from this recipe instead of using prefabs.")]
+    public TreeRecipe proceduralTree;
 
     [Header("Density")]
     [Tooltip("Instances per hectare (100 x 100 m) where every rule passes and the cluster mask is full.")]

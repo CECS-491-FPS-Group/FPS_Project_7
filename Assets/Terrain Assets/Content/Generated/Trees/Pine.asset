@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a1da4a3c36924b4d9bc1805beb80c96, type: 3}
+  m_Name: Pine
+  m_EditorClassIdentifier: Assembly-CSharp::TreeRecipe
+  form: 0
+  variants: 4
+  height: {x: 13, y: 21}
+  trunkRadius: 0.32
+  taper: 0.08
+  lean: 0.03
+  crownStart: 0.32
+  crownRadius: 3
+  branchCount: 14
+  cardsPerBranch: 4
+  cardSize: 1.9
+  droop: 0.35
+  barkMaterial: {fileID: 2100000, guid: be02eb84fb1715b478ea04825d927d63, type: 2}
+  leafMaterial: {fileID: 2100000, guid: aae6242128d0984458c3c535cd9d4432, type: 2}
+  barkTile: 2
+  leafTintVariation: 0.18

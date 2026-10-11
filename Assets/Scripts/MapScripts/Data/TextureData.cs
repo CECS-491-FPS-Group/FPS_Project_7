@@ -39,13 +39,14 @@ public class TextureData : UpdatableData {
 			float next = i + 1 < count ? layers [i + 1].startHeight : 1.01f;
 			converted [i] = new SurfaceLayer {
 				name = "Legacy " + i,
-				albedoHeight = layer.texture,
+				albedo = layer.texture,
 				tint = Color.Lerp (Color.white, layer.tint, layer.tintStrength),
 				tileSize = Mathf.Max (0.5f, layer.textureScale),
 				heightStart = layer.startHeight,
 				heightEnd = Mathf.Max (layer.startHeight, next),
 				heightBlend = Mathf.Max (0.01f, layer.blendStrength * 0.5f),
-				noiseBreakup = 0f
+				noiseBreakup = 0f,
+				smoothness = 0.1f
 			};
 		}
 

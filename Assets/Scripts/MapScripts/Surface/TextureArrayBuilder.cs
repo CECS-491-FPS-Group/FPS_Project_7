@@ -7,7 +7,9 @@ public static class TextureArrayBuilder
     public enum Fallback
     {
         Grey,
-        FlatNormal
+        FlatNormal,
+        /// <summary>Full occlusion and mid roughness: (1, 0.8).</summary>
+        Mask
     }
 
     public static Texture Build(string name, Texture2D[] sources, bool linear, Fallback fallback)
@@ -175,9 +177,9 @@ public static class TextureArrayBuilder
 
     static Texture SolidArray(string name, int depth, Fallback fallback)
     {
-        Texture2DArray array = new Texture2DArray(4, 4, Mathf.Max(1, depth), TextureFormat.RGBA32, false, fallback == Fallback.FlatNormal);
+        Texture2DArray array = new Texture2DArray(4, 4, Mathf.Max(1, depth), TextureFormat.RGBA32, false, fallback != Fallback.Grey);
         array.name = name;
-        Color32 colour = fallback == Fallback.FlatNormal ? new Color32(128, 128, 255, 255) : new Color32(128, 128, 128, 128);
+        Color32 colour = fallback == Fallback.FlatNormal ? new Color32(128, 128, 255, 255) : fallback == Fallback.Mask ? new Color32(255, 204, 0, 255) : new Color32(128, 128, 128, 128);
         Color32[] pixels = new Color32[16];
         for (int i = 0; i < pixels.Length; i++)
         {
@@ -193,8 +195,8 @@ public static class TextureArrayBuilder
 
     static Texture2D SolidTexture(Fallback fallback)
     {
-        Texture2D texture = new Texture2D(4, 4, TextureFormat.RGBA32, false, fallback == Fallback.FlatNormal);
-        Color32 colour = fallback == Fallback.FlatNormal ? new Color32(128, 128, 255, 255) : new Color32(128, 128, 128, 128);
+        Texture2D texture = new Texture2D(4, 4, TextureFormat.RGBA32, false, fallback != Fallback.Grey);
+        Color32 colour = fallback == Fallback.FlatNormal ? new Color32(128, 128, 255, 255) : fallback == Fallback.Mask ? new Color32(255, 204, 0, 255) : new Color32(128, 128, 128, 128);
         Color32[] pixels = new Color32[16];
         for (int i = 0; i < pixels.Length; i++)
         {
