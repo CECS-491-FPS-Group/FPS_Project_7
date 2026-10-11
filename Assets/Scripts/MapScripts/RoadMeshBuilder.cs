@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>Builds the visible road surface as its own mesh strip with UVs that run along the road, so a tiling asphalt or gravel texture and any lane markings follow the road direction instead of being projected triplanar from the terrain.</summary>
 [DisallowMultipleComponent]
-public class RoadMeshBuilder : MonoBehaviour
+public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
 {
     public TerrainGenerator terrainGenerator;
     public Material roadMaterial;
@@ -18,6 +18,7 @@ public class RoadMeshBuilder : MonoBehaviour
     public bool buildBridgeDecks = true;
 
     Transform container;
+    readonly System.Collections.Generic.List<Mesh> builtMeshes = new System.Collections.Generic.List<Mesh>();
 
     public int LandVertexCount { get; private set; }
     public int BridgeVertexCount { get; private set; }
@@ -44,6 +45,7 @@ public class RoadMeshBuilder : MonoBehaviour
         if (rebuildOnLayout)
         {
             terrainGenerator.OnLayoutBuilt += Build;
+            terrainGenerator.OnCleared += Clear;
         }
 
         if (terrainGenerator.Layout != null)
@@ -57,7 +59,18 @@ public class RoadMeshBuilder : MonoBehaviour
         if (terrainGenerator != null)
         {
             terrainGenerator.OnLayoutBuilt -= Build;
+            terrainGenerator.OnCleared -= Clear;
         }
+    }
+
+    public void RebuildForWorld()
+    {
+        Build();
+    }
+
+    public void ClearForWorld()
+    {
+        Clear();
     }
 
     public void Build()
@@ -71,7 +84,7 @@ public class RoadMeshBuilder : MonoBehaviour
 
         WorldLayout layout = terrainGenerator.Layout;
         RoadNetwork roads = layout.Roads;
-        LayoutSettings settings = terrainGenerator.worldSettings != null ? terrainGenerator.worldSettings.layoutSettings : null;
+        LayoutSettings settings = terrainGenerator.ActiveWorldSettings != null ? terrainGenerator.ActiveWorldSettings.layoutSettings : null;
 
         if (roads.RoadCount == 0 || settings == null)
         {
@@ -80,7 +93,7 @@ public class RoadMeshBuilder : MonoBehaviour
 
         bool renders = terrainGenerator.buildProfile == WorldBuildProfile.Full;
         int layer = terrainGenerator.terrainLayer;
-        StructureSettings structures = terrainGenerator.worldSettings.structureSettings;
+        StructureSettings structures = terrainGenerator.ActiveWorldSettings.structureSettings;
         bool decks = buildBridgeDecks && (structures == null || !structures.HasBridgePrefabs);
 
         GameObject host = new GameObject("Roads");
@@ -153,32 +166,59 @@ public class RoadMeshBuilder : MonoBehaviour
 
         if (renders && land.VertexCount > 0)
         {
-            CreateMeshObject("Road Surface", land.ToMesh(), roadMaterial, layer, false, true);
+            CreateMeshObject("Road Surface", land.ToMesh(), ActiveRoadMaterial, layer, false, true);
         }
 
         if (bridges.VertexCount > 0)
         {
-            Material deckMaterial = bridgeMaterial != null ? bridgeMaterial : roadMaterial;
+            Material deckMaterial = ActiveBridgeMaterial;
             CreateMeshObject("Bridge Decks", bridges.ToMesh(), deckMaterial, layer, true, renders);
+        }
+
+        GeneratedObjects.MarkTree(host);
+    }
+
+    /// <summary>The climate's road material when it has one, otherwise the material assigned here.</summary>
+    public Material ActiveRoadMaterial
+    {
+        get
+        {
+            ClimateProfile climate = terrainGenerator != null ? terrainGenerator.ActiveClimate : null;
+            return climate != null && climate.roadMaterial != null ? climate.roadMaterial : roadMaterial;
+        }
+    }
+
+    public Material ActiveBridgeMaterial
+    {
+        get
+        {
+            ClimateProfile climate = terrainGenerator != null ? terrainGenerator.ActiveClimate : null;
+            if (climate != null && climate.bridgeMaterial != null)
+            {
+                return climate.bridgeMaterial;
+            }
+            if (climate != null && climate.roadMaterial != null)
+            {
+                return climate.roadMaterial;
+            }
+            return bridgeMaterial != null ? bridgeMaterial : roadMaterial;
         }
     }
 
     public void Clear()
     {
+        for (int i = 0; i < builtMeshes.Count; i++)
+        {
+            GeneratedObjects.Destroy(builtMeshes[i]);
+        }
+        builtMeshes.Clear();
+
         if (container == null)
         {
             return;
         }
 
-        if (Application.isPlaying)
-        {
-            Destroy(container.gameObject);
-        }
-        else
-        {
-            DestroyImmediate(container.gameObject);
-        }
-
+        GeneratedObjects.Destroy(container.gameObject);
         container = null;
         LandVertexCount = 0;
         BridgeVertexCount = 0;
@@ -186,6 +226,7 @@ public class RoadMeshBuilder : MonoBehaviour
 
     void CreateMeshObject(string objectName, Mesh mesh, Material material, int layer, bool withCollider, bool withRenderer)
     {
+        builtMeshes.Add(mesh);
         GameObject meshObject = new GameObject(objectName);
         meshObject.layer = layer;
         meshObject.transform.SetParent(container, false);
@@ -280,6 +321,7 @@ public class RoadMeshBuilder : MonoBehaviour
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return mesh;
         }

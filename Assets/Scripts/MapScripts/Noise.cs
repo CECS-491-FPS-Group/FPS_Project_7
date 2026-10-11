@@ -57,6 +57,14 @@ public class NoiseSettings {
 	public float persistance =.6f;
 	public float lacunarity = 2;
 
+	[Tooltip("0 is smooth rolling fBm, 1 is fully ridged: sharp crests for mountains and dunes.")]
+	[Range(0,1)]
+	public float ridgedness;
+	[Tooltip("How far the domain warp bends sample positions, in noise units. 0 disables it.")]
+	public float warpStrength;
+	[Tooltip("Size of the warp field, in noise units. Larger values give broader bends.")]
+	public float warpScale = 200;
+
 	public int seed;
 	public Vector2 offset;
 
@@ -65,5 +73,8 @@ public class NoiseSettings {
 		octaves = Mathf.Max (octaves, 1);
 		lacunarity = Mathf.Max (lacunarity, 1);
 		persistance = Mathf.Clamp01 (persistance);
+		ridgedness = Mathf.Clamp01 (ridgedness);
+		warpStrength = Mathf.Max (warpStrength, 0);
+		warpScale = Mathf.Max (warpScale, 0.01f);
 	}
 }

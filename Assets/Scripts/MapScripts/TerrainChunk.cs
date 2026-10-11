@@ -13,6 +13,8 @@ public struct TerrainChunkConfig
     public WorldBuildProfile buildProfile;
     public int seed;
     public WorldLayout layout;
+    /// <summary>DontSave when generating outside play mode, so editor previews never end up in the scene file.</summary>
+    public HideFlags hideFlags;
 
     public bool RendersTerrain
     {
@@ -22,6 +24,8 @@ public struct TerrainChunkConfig
 
 public class TerrainChunk
 {
+    /// <summary>Raised once the heightmap exists and before any mesh is built.</summary>
+    public event System.Action<TerrainChunk> onHeightMapReady;
     public event System.Action<TerrainChunk> onReady;
 
     public readonly Vector2 coord;
@@ -43,6 +47,7 @@ public class TerrainChunk
     bool hasCollider;
     bool hasRenderMesh;
     bool ready;
+    bool destroyed;
     int currentLODIndex = -1;
 
     public bool HasCollider { get { return hasCollider; } }
@@ -71,6 +76,7 @@ public class TerrainChunk
 
         meshObject = new GameObject("Terrain Chunk " + coord.x + "," + coord.y);
         meshObject.layer = config.layer;
+        meshObject.hideFlags = config.hideFlags;
         meshObject.transform.position = new Vector3(position.x, 0f, position.y);
         meshObject.transform.parent = config.parent;
 
@@ -109,8 +115,18 @@ public class TerrainChunk
 
     void OnHeightMapReceived(object heightMapObject)
     {
+        if (destroyed)
+        {
+            return;
+        }
+
         heightMap = (HeightMap)heightMapObject;
         heightMapReceived = true;
+
+        if (onHeightMapReady != null)
+        {
+            onHeightMapReady(this);
+        }
 
         RequestMesh(colliderLODIndex);
 
@@ -133,6 +149,16 @@ public class TerrainChunk
 
     void OnMeshReady(int lodIndex)
     {
+        if (destroyed)
+        {
+            if (lodMeshes[lodIndex].mesh != null)
+            {
+                DestroyObject(lodMeshes[lodIndex].mesh);
+                lodMeshes[lodIndex].mesh = null;
+            }
+            return;
+        }
+
         if (lodIndex == colliderLODIndex && !hasCollider)
         {
             meshCollider.sharedMesh = lodMeshes[lodIndex].mesh;
@@ -224,9 +250,37 @@ public class TerrainChunk
 
     public void Destroy()
     {
+        destroyed = true;
+
         if (meshObject != null)
         {
-            Object.Destroy(meshObject);
+            DestroyObject(meshObject);
+        }
+
+        for (int i = 0; i < lodMeshes.Length; i++)
+        {
+            if (lodMeshes[i].mesh != null)
+            {
+                DestroyObject(lodMeshes[i].mesh);
+                lodMeshes[i].mesh = null;
+            }
+        }
+    }
+
+    public bool IsDestroyed
+    {
+        get { return destroyed; }
+    }
+
+    static void DestroyObject(Object target)
+    {
+        if (Application.isPlaying)
+        {
+            Object.Destroy(target);
+        }
+        else
+        {
+            Object.DestroyImmediate(target);
         }
     }
 }

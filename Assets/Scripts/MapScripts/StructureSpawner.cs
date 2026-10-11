@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>Instantiates buildings on the layout's pads and bridge prefabs across its spans.</summary>
 [DisallowMultipleComponent]
-public class StructureSpawner : MonoBehaviour
+public class StructureSpawner : MonoBehaviour, IWorldCompanion
 {
     public TerrainGenerator terrainGenerator;
     public bool rebuildOnLayout = true;
@@ -36,6 +36,7 @@ public class StructureSpawner : MonoBehaviour
         if (rebuildOnLayout)
         {
             terrainGenerator.OnLayoutBuilt += Build;
+            terrainGenerator.OnCleared += Clear;
         }
 
         if (terrainGenerator.Layout != null)
@@ -49,6 +50,7 @@ public class StructureSpawner : MonoBehaviour
         if (terrainGenerator != null)
         {
             terrainGenerator.OnLayoutBuilt -= Build;
+            terrainGenerator.OnCleared -= Clear;
         }
     }
 
@@ -56,12 +58,12 @@ public class StructureSpawner : MonoBehaviour
     {
         Clear();
 
-        if (terrainGenerator == null || terrainGenerator.Layout == null || terrainGenerator.worldSettings == null)
+        if (terrainGenerator == null || terrainGenerator.Layout == null || terrainGenerator.ActiveWorldSettings == null)
         {
             return;
         }
 
-        StructureSettings settings = terrainGenerator.worldSettings.structureSettings;
+        StructureSettings settings = terrainGenerator.ActiveWorldSettings.structureSettings;
         if (settings == null)
         {
             return;
@@ -86,6 +88,18 @@ public class StructureSpawner : MonoBehaviour
         {
             SpawnBridges(layout, settings, renders, layer);
         }
+
+        GeneratedObjects.MarkTree(host);
+    }
+
+    public void RebuildForWorld()
+    {
+        Build();
+    }
+
+    public void ClearForWorld()
+    {
+        Clear();
     }
 
     public void Clear()

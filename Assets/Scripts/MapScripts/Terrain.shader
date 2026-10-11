@@ -1,15 +1,19 @@
-﻿Shader "Custom/TerrainURP"
+Shader "Custom/TerrainURP"
 {
+    // Layered PBR terrain for the procedural map.
+    // Layer textures and rules are pushed from C# by TerrainSurfaceSet.ApplyToMaterial:
+    //   _AlbedoArray  RGB colour, A height (displacement)
+    //   _NormalArray  RG tangent-space normal (BC5, OpenGL convention)
+    // Each layer is weighted by a height band, a slope band, an optional shore band and world noise,
+    // then layers are blended by their height maps so rock shows between grass instead of fading.
+    // Roads and building pads ride in vertex colour red and are painted with _RoadLayer.
     Properties
     {
-        // Layer data is pushed from C# via SetColorArray / SetFloatArray / SetTexture.
-        // Road appearance is authored here; the mask itself rides in vertex colour red.
-        _RoadColour ("Road Colour", Color) = (0.32, 0.30, 0.28, 1)
-        _RoadColourStrength ("Road Colour Strength", Range(0, 1)) = 0.45
-        _RoadTextureIndex ("Road Texture Layer", Range(0, 7)) = 2
-        _RoadTextureScale ("Road Texture Scale", Float) = 4
         _RoadEdgeStart ("Road Edge Start", Range(0, 1)) = 0.25
         _RoadEdgeEnd ("Road Edge End", Range(0, 1)) = 0.75
+        _TriplanarThreshold ("Triplanar Below Normal Y", Range(0.5, 1)) = 0.88
+        _FarTilingDistance ("Far Tiling Distance", Float) = 45
+        _FarTilingScale ("Far Tiling Scale", Range(0.05, 1)) = 0.3
     }
 
     SubShader
@@ -20,9 +24,281 @@
             "RenderPipeline" = "UniversalPipeline"
             "Queue" = "Geometry"
         }
-        LOD 200
+        LOD 300
 
-        
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        #define MAX_LAYERS 8
+
+        CBUFFER_START(UnityPerMaterial)
+            float _RoadEdgeStart;
+            float _RoadEdgeEnd;
+            float _TriplanarThreshold;
+            float _FarTilingDistance;
+            float _FarTilingScale;
+        CBUFFER_END
+
+        float  _LayerCount;
+        float4 _LayerTint[MAX_LAYERS];   // rgb linear tint, a strength
+        float4 _LayerHeight[MAX_LAYERS]; // start01, end01, blend01, shore band (m)
+        float4 _LayerSlope[MAX_LAYERS];  // start deg, end deg, blend deg, noise breakup
+        float4 _LayerParams[MAX_LAYERS]; // 1/tile size, smoothness, normal strength, unused
+
+        float  _MinHeight;
+        float  _MaxHeight;
+        float  _SeaLevel;
+        float  _RoadLayer;
+        float4 _RoadTint;                // rgb linear tint, a strength
+        float  _HeightBlendDepth;
+        float4 _Macro;                   // 1/scale, strength
+        float4 _Wet;                     // band (m), strength
+
+        TEXTURE2D_ARRAY(_AlbedoArray);
+        SAMPLER(sampler_AlbedoArray);
+        TEXTURE2D_ARRAY(_NormalArray);
+        SAMPLER(sampler_NormalArray);
+
+        float Hash21(float2 p)
+        {
+            p = frac(p * float2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return frac(p.x * p.y);
+        }
+
+        float ValueNoise(float2 p)
+        {
+            float2 i = floor(p);
+            float2 f = frac(p);
+            float2 u = f * f * (3.0 - 2.0 * f);
+            float a = Hash21(i);
+            float b = Hash21(i + float2(1, 0));
+            float c = Hash21(i + float2(0, 1));
+            float d = Hash21(i + float2(1, 1));
+            return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+        }
+
+        // Two octaves of value noise in [-1, 1].
+        float Fbm2(float2 p)
+        {
+            return (ValueNoise(p) * 0.65 + ValueNoise(p * 2.13 + 17.1) * 0.35) * 2.0 - 1.0;
+        }
+
+        float3 UnpackRG(float2 rg, float strength)
+        {
+            float2 xy = (rg * 2.0 - 1.0) * strength;
+            return float3(xy, sqrt(saturate(1.0 - dot(xy, xy))));
+        }
+
+        float Band(float value, float start, float end, float blend, float lowOpen, float highOpen)
+        {
+            float lower = lowOpen > 0.5 ? 1.0 : smoothstep(start - blend, start + blend, value);
+            float upper = highOpen > 0.5 ? 1.0 : 1.0 - smoothstep(end - blend, end + blend, value);
+            return lower * upper;
+        }
+
+        // Rule-based weight of one layer before height blending.
+        float LayerWeight(int i, float h01, float slopeDeg, float aboveWater, float noise)
+        {
+            float4 hb = _LayerHeight[i];
+            float4 sb = _LayerSlope[i];
+            float breakup = sb.w;
+
+            float h = h01 + noise * breakup * 0.07;
+            float s = slopeDeg + noise * breakup * 7.0;
+
+            float w = Band(h, hb.x, hb.y, hb.z, hb.x <= 0.0001 ? 1 : 0, hb.y >= 0.9999 ? 1 : 0);
+            w *= Band(s, sb.x, sb.y, sb.z, sb.x <= 0.01 ? 1 : 0, sb.y >= 89.99 ? 1 : 0);
+
+            if (hb.w > 0.0)
+            {
+                float shore = aboveWater + noise * breakup * 0.6;
+                w *= 1.0 - smoothstep(hb.w * 0.55, hb.w, shore);
+            }
+
+            return w * _LayerTint[i].a;
+        }
+
+        struct LayerSample
+        {
+            float4 albedoHeight;
+            float3 normalWS;
+        };
+
+        // Samples one layer, top-down where the ground is flat and triplanar where it is steep.
+        // The far sample at a larger scale is blended in with distance to hide tiling.
+        LayerSample SampleLayer(int i, float3 positionWS, float3 normalWS, float3 blend, bool flat, float farBlend, float macroNoise)
+        {
+            float4 params = _LayerParams[i];
+            float invTile = params.x;
+            float strength = params.z;
+            float3 axisSign = sign(normalWS);
+
+            LayerSample result;
+
+            if (flat)
+            {
+                float2 uv = positionWS.xz * invTile;
+                uv.x *= axisSign.y >= 0 ? 1 : -1;
+                float4 near = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uv, i);
+                float4 far = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uv * _FarTilingScale + 0.37, i);
+                result.albedoHeight = lerp(near, far, farBlend * (0.55 + 0.25 * macroNoise));
+
+                float3 tn = UnpackRG(SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uv, i).rg, strength);
+                tn.x *= axisSign.y >= 0 ? 1 : -1;
+                result.normalWS = normalize(float3(tn.x + normalWS.x, abs(normalWS.y) * tn.z, tn.y + normalWS.z));
+                return result;
+            }
+
+            float2 uvX = positionWS.zy * invTile;
+            float2 uvY = positionWS.xz * invTile;
+            float2 uvZ = positionWS.xy * invTile;
+            uvX.x *= axisSign.x;
+            uvY.x *= axisSign.y;
+            uvZ.x *= -axisSign.z;
+
+            float4 aX = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvX, i);
+            float4 aY = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvY, i);
+            float4 aZ = SAMPLE_TEXTURE2D_ARRAY(_AlbedoArray, sampler_AlbedoArray, uvZ, i);
+            result.albedoHeight = aX * blend.x + aY * blend.y + aZ * blend.z;
+
+            float3 tX = UnpackRG(SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvX, i).rg, strength);
+            float3 tY = UnpackRG(SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvY, i).rg, strength);
+            float3 tZ = UnpackRG(SAMPLE_TEXTURE2D_ARRAY(_NormalArray, sampler_NormalArray, uvZ, i).rg, strength);
+            tX.x *= axisSign.x;
+            tY.x *= axisSign.y;
+            tZ.x *= -axisSign.z;
+
+            // Whiteout blend: tangent normals swizzled into world space per projection.
+            float3 absN = abs(normalWS);
+            tX = float3(tX.xy + normalWS.zy, absN.x * tX.z);
+            tY = float3(tY.xy + normalWS.xz, absN.y * tY.z);
+            tZ = float3(tZ.xy + normalWS.xy, absN.z * tZ.z);
+            result.normalWS = normalize(tX.zyx * blend.x + tY.xzy * blend.y + tZ.xyz * blend.z);
+            return result;
+        }
+
+        struct TerrainSurface
+        {
+            float3 albedo;
+            float3 normalWS;
+            float smoothness;
+            float occlusion;
+        };
+
+        TerrainSurface EvaluateTerrain(float3 positionWS, float3 vertexNormalWS, float surfaceMask)
+        {
+            float3 normalWS = normalize(vertexNormalWS);
+            float slopeDeg = degrees(acos(saturate(normalWS.y)));
+            float h01 = saturate((positionWS.y - _MinHeight) / max(_MaxHeight - _MinHeight, 0.01));
+            float aboveWater = positionWS.y - _SeaLevel;
+
+            float noise = Fbm2(positionWS.xz * 0.045);
+            float macroNoise = Fbm2(positionWS.xz * _Macro.x);
+
+            float3 blend = pow(abs(normalWS), 4.0);
+            blend /= max(blend.x + blend.y + blend.z, 1e-4);
+            bool flat = normalWS.y >= _TriplanarThreshold;
+
+            float viewDistance = distance(positionWS, GetCameraPositionWS());
+            float farBlend = saturate((viewDistance - _FarTilingDistance) / (_FarTilingDistance * 2.0));
+
+            int count = (int)_LayerCount;
+
+            float weights[MAX_LAYERS];
+            float totalRule = 0;
+            [unroll]
+            for (int w = 0; w < MAX_LAYERS; w++)
+            {
+                weights[w] = w < count ? LayerWeight(w, h01, slopeDeg, aboveWater, noise) : 0;
+                totalRule += weights[w];
+            }
+
+            // Nothing matched: fall back to the first layer so there is never a hole.
+            if (totalRule < 1e-4)
+            {
+                weights[0] = 1;
+            }
+
+            float4 albedoHeight[MAX_LAYERS];
+            float3 normals[MAX_LAYERS];
+            float blended[MAX_LAYERS];
+            float maxHeight = -1;
+
+            [unroll]
+            for (int s = 0; s < MAX_LAYERS; s++)
+            {
+                albedoHeight[s] = 0;
+                normals[s] = normalWS;
+                blended[s] = 0;
+
+                [branch]
+                if (weights[s] > 0.002)
+                {
+                    LayerSample sampled = SampleLayer(s, positionWS, normalWS, blend, flat, farBlend, macroNoise);
+                    albedoHeight[s] = sampled.albedoHeight;
+                    normals[s] = sampled.normalWS;
+                    blended[s] = sampled.albedoHeight.a + saturate(weights[s]);
+                    maxHeight = max(maxHeight, blended[s]);
+                }
+            }
+
+            float3 albedo = 0;
+            float3 normalSum = 0;
+            float smoothness = 0;
+            float height = 0;
+            float total = 0;
+            float floorHeight = maxHeight - _HeightBlendDepth;
+
+            [unroll]
+            for (int b = 0; b < MAX_LAYERS; b++)
+            {
+                float k = weights[b] > 0.002 ? max(blended[b] - floorHeight, 0) : 0;
+                albedo += albedoHeight[b].rgb * _LayerTint[b].rgb * k;
+                normalSum += normals[b] * k;
+                smoothness += _LayerParams[b].y * k;
+                height += albedoHeight[b].a * k;
+                total += k;
+            }
+
+            total = max(total, 1e-4);
+            albedo /= total;
+            smoothness /= total;
+            height /= total;
+            float3 finalNormal = normalize(normalSum);
+
+            // Road shoulders and building pads.
+            int roadLayer = (int)_RoadLayer;
+            float roadMask = smoothstep(_RoadEdgeStart, max(_RoadEdgeEnd, _RoadEdgeStart + 1e-4), surfaceMask);
+            [branch]
+            if (roadLayer >= 0 && roadMask > 0.001)
+            {
+                LayerSample road = SampleLayer(roadLayer, positionWS, normalWS, blend, true, farBlend, macroNoise);
+                float3 roadAlbedo = lerp(road.albedoHeight.rgb * _LayerTint[roadLayer].rgb, _RoadTint.rgb, _RoadTint.a);
+                albedo = lerp(albedo, roadAlbedo, roadMask);
+                finalNormal = normalize(lerp(finalNormal, road.normalWS, roadMask));
+                smoothness = lerp(smoothness, _LayerParams[roadLayer].y, roadMask);
+                height = lerp(height, road.albedoHeight.a, roadMask);
+            }
+
+            // Low-frequency brightness and hue drift hides texture repetition over hundreds of metres.
+            albedo *= 1.0 + macroNoise * _Macro.y;
+            albedo = lerp(albedo, albedo * float3(1.04, 1.0, 0.94), saturate(macroNoise) * _Macro.y * 2.0);
+
+            // Wet band just above the water line: darker and glossier.
+            float wet = (1.0 - smoothstep(0.0, max(_Wet.x, 0.01), aboveWater)) * step(-0.5, aboveWater) * _Wet.y;
+            albedo *= lerp(1.0, 0.55, wet);
+            smoothness = lerp(smoothness, 0.82, wet);
+
+            TerrainSurface surface;
+            surface.albedo = saturate(albedo);
+            surface.normalWS = finalNormal;
+            surface.smoothness = saturate(smoothness);
+            surface.occlusion = lerp(1.0, saturate(height * 1.5 + 0.35), 0.65);
+            return surface;
+        }
+        ENDHLSL
+
         Pass
         {
             Name "ForwardLit"
@@ -37,44 +313,19 @@
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ LIGHTMAP_ON
             #pragma multi_compile_fog
 
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-            #define maxLayerCount 8
-            static const float epsilon = 1E-4;
-
-            
-            int    layerCount;
-            float4 baseColours[maxLayerCount];
-            float  baseStartHeights[maxLayerCount];
-            float  baseBlends[maxLayerCount];
-            float  baseColourStrength[maxLayerCount];
-            float  baseTextureScales[maxLayerCount];
-
-            float minHeight;
-            float maxHeight;
-
-            float4 _RoadColour;
-            float  _RoadColourStrength;
-            float  _RoadTextureIndex;
-            float  _RoadTextureScale;
-            float  _RoadEdgeStart;
-            float  _RoadEdgeEnd;
-
-            TEXTURE2D_ARRAY(baseTextures);
-            SAMPLER(sampler_baseTextures);
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float4 color      : COLOR;
-                float2 lightmapUV : TEXCOORD1;
             };
 
             struct Varyings
@@ -86,101 +337,44 @@
                 float  surfaceMask : TEXCOORD3;
             };
 
-            float inverseLerp(float a, float b, float value)
-            {
-                return saturate((value - a) / (b - a));
-            }
-
-            float3 triplanar(float3 worldPos, float scale, float3 blendAxes, int textureIndex)
-            {
-                float3 scaledWorldPos = worldPos / scale;
-
-                float3 xProjection = SAMPLE_TEXTURE2D_ARRAY(
-                    baseTextures, sampler_baseTextures,
-                    float2(scaledWorldPos.y, scaledWorldPos.z), textureIndex).rgb * blendAxes.x;
-
-                float3 yProjection = SAMPLE_TEXTURE2D_ARRAY(
-                    baseTextures, sampler_baseTextures,
-                    float2(scaledWorldPos.x, scaledWorldPos.z), textureIndex).rgb * blendAxes.y;
-
-                float3 zProjection = SAMPLE_TEXTURE2D_ARRAY(
-                    baseTextures, sampler_baseTextures,
-                    float2(scaledWorldPos.x, scaledWorldPos.y), textureIndex).rgb * blendAxes.z;
-
-                return xProjection + yProjection + zProjection;
-            }
-
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
-
                 VertexPositionInputs pos = GetVertexPositionInputs(IN.positionOS.xyz);
-                VertexNormalInputs   nrm = GetVertexNormalInputs(IN.normalOS);
+                VertexNormalInputs nrm = GetVertexNormalInputs(IN.normalOS);
 
                 OUT.positionHCS = pos.positionCS;
-                OUT.positionWS  = pos.positionWS;
-                OUT.normalWS    = nrm.normalWS;
-                OUT.fogCoord    = ComputeFogFactor(pos.positionCS.z);
+                OUT.positionWS = pos.positionWS;
+                OUT.normalWS = nrm.normalWS;
+                OUT.fogCoord = ComputeFogFactor(pos.positionCS.z);
                 OUT.surfaceMask = IN.color.r;
-
                 return OUT;
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float3 normalWS = normalize(IN.normalWS);
-
-                float heightPercent = inverseLerp(minHeight, maxHeight, IN.positionWS.y);
-
-                float3 blendAxes = abs(normalWS);
-                blendAxes /= max(blendAxes.x + blendAxes.y + blendAxes.z, epsilon);
-
-                float3 albedo = 0;
-
-                for (int i = 0; i < layerCount; i++)
-                {
-                    float drawStrength = inverseLerp(
-                        -baseBlends[i] / 2 - epsilon,
-                         baseBlends[i] / 2,
-                         heightPercent - baseStartHeights[i]);
-
-                    float3 baseColour    = baseColours[i].rgb * baseColourStrength[i];
-                    float3 textureColour = triplanar(IN.positionWS, baseTextureScales[i], blendAxes, i)
-                                           * (1 - baseColourStrength[i]);
-
-                    albedo = albedo * (1 - drawStrength) + (baseColour + textureColour) * drawStrength;
-                }
-
-                // Roads and building pads. The mask ramps across the carved shoulder, so remapping
-                // it lets the painted surface be narrower or wider than the flattened geometry.
-                float roadMask = smoothstep(_RoadEdgeStart, max(_RoadEdgeEnd, _RoadEdgeStart + 1e-4), IN.surfaceMask);
-
-                if (roadMask > 0)
-                {
-                    float3 roadTexture = triplanar(IN.positionWS, _RoadTextureScale, blendAxes, (int)_RoadTextureIndex);
-                    float3 roadAlbedo = lerp(roadTexture, _RoadColour.rgb, _RoadColourStrength);
-                    albedo = lerp(albedo, roadAlbedo, roadMask);
-                }
+                TerrainSurface terrain = EvaluateTerrain(IN.positionWS, IN.normalWS, IN.surfaceMask);
 
                 InputData inputData = (InputData)0;
-                inputData.positionWS        = IN.positionWS;
-                inputData.normalWS          = normalWS;
-                inputData.viewDirectionWS   = GetWorldSpaceNormalizeViewDir(IN.positionWS);
-                inputData.shadowCoord       = TransformWorldToShadowCoord(IN.positionWS);
-                inputData.fogCoord          = IN.fogCoord;
-                inputData.bakedGI           = SampleSH(normalWS);
+                inputData.positionWS = IN.positionWS;
+                inputData.positionCS = IN.positionHCS;
+                inputData.normalWS = terrain.normalWS;
+                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(IN.positionWS);
+                inputData.shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
+                inputData.fogCoord = IN.fogCoord;
+                inputData.bakedGI = SampleSH(terrain.normalWS);
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionHCS);
-                inputData.shadowMask        = half4(1, 1, 1, 1);
+                inputData.shadowMask = half4(1, 1, 1, 1);
 
                 SurfaceData surfaceData = (SurfaceData)0;
-                surfaceData.albedo     = albedo;
-                surfaceData.metallic   = 0;
-                surfaceData.specular   = 0;
-                surfaceData.smoothness = 0;
-                surfaceData.occlusion  = 1;
-                surfaceData.alpha      = 1;
-                surfaceData.normalTS   = float3(0, 0, 1);
-                surfaceData.emission   = 0;
+                surfaceData.albedo = terrain.albedo;
+                surfaceData.metallic = 0;
+                surfaceData.specular = 0;
+                surfaceData.smoothness = terrain.smoothness;
+                surfaceData.occlusion = terrain.occlusion;
+                surfaceData.alpha = 1;
+                surfaceData.normalTS = float3(0, 0, 1);
+                surfaceData.emission = 0;
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
                 color.rgb = MixFog(color.rgb, IN.fogCoord);
@@ -189,7 +383,6 @@
             ENDHLSL
         }
 
-       
         Pass
         {
             Name "ShadowCaster"
@@ -204,8 +397,8 @@
             #pragma vertex shadowVert
             #pragma fragment shadowFrag
             #pragma target 3.5
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             float3 _LightDirection;
@@ -225,9 +418,8 @@
             ShadowVaryings shadowVert(ShadowAttributes IN)
             {
                 ShadowVaryings OUT;
-
                 float3 positionWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float3 normalWS   = TransformObjectToWorldNormal(IN.normalOS);
+                float3 normalWS = TransformObjectToWorldNormal(IN.normalOS);
 
             #if _CASTING_PUNCTUAL_LIGHT_SHADOW
                 float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -235,8 +427,7 @@
                 float3 lightDirectionWS = _LightDirection;
             #endif
 
-                float4 positionCS = TransformWorldToHClip(
-                    ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
+                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
 
             #if UNITY_REVERSED_Z
                 positionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);
@@ -255,22 +446,19 @@
             ENDHLSL
         }
 
-        
         Pass
         {
             Name "DepthOnly"
             Tags { "LightMode" = "DepthOnly" }
 
             ZWrite On
-            ColorMask 0
+            ColorMask R
             Cull Back
 
             HLSLPROGRAM
             #pragma vertex depthVert
             #pragma fragment depthFrag
             #pragma target 3.5
-
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             struct DepthAttributes
             {
@@ -289,9 +477,65 @@
                 return OUT;
             }
 
-            half4 depthFrag(DepthVaryings IN) : SV_Target
+            half depthFrag(DepthVaryings IN) : SV_Target
             {
-                return 0;
+                return IN.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        // Screen-space ambient occlusion reads normals from this pass. Without it the terrain gets no SSAO.
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma vertex depthNormalsVert
+            #pragma fragment depthNormalsFrag
+            #pragma target 3.5
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
+
+            struct DNAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float4 color      : COLOR;
+            };
+
+            struct DNVaryings
+            {
+                float4 positionCS  : SV_POSITION;
+                float3 positionWS  : TEXCOORD0;
+                float3 normalWS    : TEXCOORD1;
+                float  surfaceMask : TEXCOORD2;
+            };
+
+            DNVaryings depthNormalsVert(DNAttributes IN)
+            {
+                DNVaryings OUT;
+                OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
+                OUT.positionCS = TransformWorldToHClip(OUT.positionWS);
+                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.surfaceMask = IN.color.r;
+                return OUT;
+            }
+
+            half4 depthNormalsFrag(DNVaryings IN) : SV_Target
+            {
+                float3 normalWS = normalize(IN.normalWS);
+            #if defined(_GBUFFER_NORMALS_OCT)
+                float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
+                float2 remapped = saturate(octNormalWS * 0.5 + 0.5);
+                return half4(PackFloat2To888(remapped), 0.0);
+            #else
+                return half4(normalWS, 0.0);
+            #endif
             }
             ENDHLSL
         }
