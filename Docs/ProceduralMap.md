@@ -1,0 +1,81 @@
+# Procedural map system: how to use it
+
+Every match gets a map that has never been played before. Players only pick a climate. The server picks the parameters and seed, checks the map is playable, and sends a small recipe that every client turns into the same map.
+
+## Climates
+
+There are nine climates: hillside, mountains, arctic, desert, forest, canyon, tropical, swamp and abandoned_city. Each one is a `ClimateProfile` asset under `Assets/Terrain Assets/Content/Generated/Climates/<Name>/`. A profile holds:
+
+- a min/max range for each of the 19 map parameters (noise, height, terracing, sea level, roads, plots, vegetation density);
+- the ground surface layers (colour, normal and AO/roughness textures plus height, slope and shore rules);
+- road, bridge and water materials, and whether water is liquid, ice or absent;
+- vegetation prototypes (procedural trees, imported bushes and rocks, grass);
+- atmosphere (HDRI sky, sun, ambient, fog, colour grading, wind).
+
+All profiles are listed in `Assets/Terrain Assets/Resources/ClimateCatalog.asset`.
+
+**Do not hand-edit the generated climate assets.** They are rebuilt by `Tools > Map > Content > Build All Climate Content`. Change the definitions in `Assets/Scripts/MapScripts/Editor/ClimateContentBuilder.Climates.cs` and rebuild. `Bake Foliage And Build All` also regenerates the foliage card textures first.
+
+## Content
+
+All textures, models and skies are CC0 (Poly Haven, ambientCG). They live in `Assets/Terrain Assets/Content/`, and `LICENSES.md` there lists every download. `MapContentImporter` sets import settings automatically by folder: ground colour maps as sRGB BC7, normal and ARM maps as linear BC5, HDRIs as cubemaps.
+
+## Recipes and networking
+
+A `MapRecipe` is a climate id, a seed, the 19 parameter values and a generator version. It fully determines the map.
+
+1. The host calls `MapMatchBootstrap.ChooseRecipe(climateId)` (or `MapDirector.ChooseForMatch` directly). Pass an empty id for a random climate. `ClimateVote.Resolve` turns lobby votes into a climate, with "random" as a valid vote.
+2. The host sends the recipe to clients. It is a plain struct of a string, an int and a float array.
+3. Every machine calls `TerrainGenerator.Generate(recipe)`.
+
+The lobby and matchmaking are **not wired yet**, by request. `MapMatchBootstrap` in `MapTestScene` stands in for them: it picks a map on start, F5 builds a new map in the same climate and F6 moves to the next climate.
+
+## Rating maps and training the model
+
+1. Open `Assets/Scenes/MapRatingScene.unity` (or create it with `Tools > Map > Quality > Create Map Rating Scene`).
+2. Select the `MapRatingStation` object and type your name in the inspector. Each rater gets their own file so training can correct for harsh or generous raters.
+3. Pick a climate (or leave it on "Balance all climates") and press **Generate next map**. The station chooses the map that teaches the model the most.
+4. Look around. In edit mode use the Scene view. In play mode use the Game view: right mouse to look, WASD to move, Q/E for height, Shift for speed, G to stand on the ground. **Overview** and **Random ground spot** move the camera for you.
+5. Give an overall score from 1 to 10, mark it Good or Bad, and optionally mark individual parameters as too low, fine or too high.
+6. Press **Save rating and next**. **Undo last save** removes your last rating.
+
+Ratings go to `Assets/Terrain Assets/Rating/ratings_<name>.jsonl`. Commit these files so everyone trains on the same data.
+
+To train, press **Train model now** in the station, or use `Tools > Map > Quality > Train Model From Ratings`. This writes the model to `Assets/Terrain Assets/Resources/MapQualityModel.json` and a report to `Assets/Terrain Assets/Rating/TrainingReport.md`. The report shows cross-validated accuracy, the model against the hand-written rules, which metrics matter most, and the learned parameter ranges.
+
+Until a climate has enough ratings, map selection uses the hand-written rules inside the learned ranges. The model takes over per climate once there are at least 150 ratings overall and 30 in that climate, and it beats the rules in cross-validation. `Docs/MapQualityResearch.md` explains why.
+
+`Tools > Map > Quality > Run Pipeline Self-Test` checks the whole pipeline with synthetic ratings. It never touches the shipped model and writes to `Logs/MapQualitySelfTest/`.
+
+## Vegetation settings
+
+Vegetation is placed deterministically from the recipe, so trees, bushes and rocks (which have colliders and block movement and bullets) are identical for every player. Only grass, which is visual only, depends on graphics settings.
+
+`VegetationQuality` holds the player's settings and saves them in PlayerPrefs:
+
+| Setting | Range | Effect |
+|---|---|---|
+| `DetailDensity` | 0 to 1.5 | Grass amount as a fraction of the baseline. |
+| `DetailDistanceScale` | 0.5 to 1.5 | How far grass is drawn. |
+| `TreeDistanceScale` | 0.5 to 1.5 | Tree and rock draw and LOD distance. |
+
+A settings menu can call `VegetationQuality.ApplyPreset(QualitySettings.GetQualityLevel(), QualitySettings.names.Length)` for defaults, then let players adjust from there.
+
+## Tools
+
+| Menu or command | Purpose |
+|---|---|
+| `Tools > Map > Set Up Player In Scene` | Wires the player, camera, spawn placer, boundary, roads, water, vegetation, atmosphere and match bootstrap into the open scene. |
+| `Tools > Map > Validate Layout` | Checks the layout of the current map. |
+| `Tools > Map > Capture Climate Screenshots` | Renders aerial and ground shots of every climate to `Logs/MapCaptures/`. |
+| `Tools > Map > Content > Print Content Report` | Lists the content each climate uses and flags missing textures. |
+| `-executeMethod MapPlayModeCheck.Run` | Headless play-mode test of `MapTestScene`. Run without `-quit`. Exits 0 when the map builds and the player stands on the ground. |
+| `-executeMethod MapQualitySelfTest.RunFromCommandLine` | Command-line version of the pipeline self-test. |
+| `-executeMethod MapQualityTrainer.TrainFromCommandLine` | Command-line training. |
+
+## Adding a climate
+
+1. Download CC0 textures and models into the matching folders under `Content/`, and add them to `LICENSES.md`.
+2. Add a definition in `ClimateContentBuilder.Climates.cs`, copying the closest existing climate.
+3. Run `Build All Climate Content`.
+4. Run `Capture Climate Screenshots` and the pipeline self-test. The self-test's climate health table shows how often random parameters give a playable map; aim for at least 75%.

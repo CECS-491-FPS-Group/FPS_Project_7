@@ -9,10 +9,10 @@ public static partial class ClimateContentBuilder
         BuildFoliageMaterials();
 
         // Shared materials --------------------------------------------------------------
-        Material pineBark = SurfaceMat("pine_bark");
-        Material oakBark = SurfaceMat("bark_brown_02");
+        Material pineBark = SurfaceMat("pine_bark", new MatOptions { Colour = new Color(1.35f, 1.3f, 1.25f) });
+        Material oakBark = SurfaceMat("bark_brown_02", new MatOptions { Colour = new Color(1.2f, 1.18f, 1.15f) });
         Material birchBark = SurfaceMat("Bark005", new MatOptions { Colour = new Color(1.1f, 1.1f, 1.08f) });
-        Material deadBark = SurfaceMat("bark_brown_02", new MatOptions { Colour = new Color(0.62f, 0.6f, 0.58f) });
+        Material deadBark = SurfaceMat("bark_brown_02", new MatOptions { Colour = new Color(0.62f, 0.6f, 0.58f), Variant = "Dead" });
         Material palmBark = SurfaceMat("palm_bark");
         Material palmFrond = Mat("Foliage_PalmFrond", null, null, null, null, new MatOptions
         {
@@ -45,20 +45,20 @@ public static partial class ClimateContentBuilder
         });
         TreeRecipe oak = Tree("Oak", TreeForm.Broadleaf, r =>
         {
-            r.variants = 4; r.height = new Vector2(10f, 16f); r.trunkRadius = 0.4f; r.taper = 0.3f; r.lean = 0.06f;
-            r.crownStart = 0.42f; r.crownRadius = 4.4f; r.branchCount = 9; r.cardsPerBranch = 12; r.cardSize = 2.4f; r.droop = 0.15f;
+            r.variants = 4; r.height = new Vector2(9f, 14f); r.trunkRadius = 0.52f; r.taper = 0.32f; r.lean = 0.06f;
+            r.crownStart = 0.3f; r.crownRadius = 5f; r.branchCount = 12; r.cardsPerBranch = 16; r.cardSize = 2.6f; r.droop = 0.15f;
             r.barkMaterial = oakBark; r.leafMaterial = clusterMaterial; r.barkTile = 2f;
         });
         TreeRecipe birch = Tree("Birch", TreeForm.Broadleaf, r =>
         {
             r.variants = 4; r.height = new Vector2(12f, 18f); r.trunkRadius = 0.22f; r.taper = 0.25f; r.lean = 0.04f;
-            r.crownStart = 0.45f; r.crownRadius = 2.8f; r.branchCount = 8; r.cardsPerBranch = 10; r.cardSize = 1.8f; r.droop = 0.3f;
-            r.barkMaterial = birchBark; r.leafMaterial = birchLeaves; r.barkTile = 1.5f;
+            r.crownStart = 0.36f; r.crownRadius = 3f; r.branchCount = 10; r.cardsPerBranch = 14; r.cardSize = 1.9f; r.droop = 0.3f;
+            r.barkMaterial = birchBark; r.leafMaterial = birchLeaves; r.barkTile = 1.2f;
         });
         TreeRecipe jungle = Tree("JungleTree", TreeForm.Broadleaf, r =>
         {
             r.variants = 4; r.height = new Vector2(14f, 22f); r.trunkRadius = 0.45f; r.taper = 0.3f; r.lean = 0.05f;
-            r.crownStart = 0.55f; r.crownRadius = 5.5f; r.branchCount = 10; r.cardsPerBranch = 14; r.cardSize = 2.8f; r.droop = 0.1f;
+            r.crownStart = 0.5f; r.crownRadius = 5.8f; r.branchCount = 12; r.cardsPerBranch = 18; r.cardSize = 2.9f; r.droop = 0.1f;
             r.barkMaterial = oakBark; r.leafMaterial = jungleLeaves; r.barkTile = 2f;
         });
         TreeRecipe willow = Tree("Willow", TreeForm.Broadleaf, r =>
@@ -110,18 +110,19 @@ public static partial class ClimateContentBuilder
         GameObject[] trashbag = ModelPrefabs("trashbag", false, false, 0.4f);
         GameObject[] rim = ModelPrefabs("rusted_wheel_rim_01", false, false, 0.5f);
 
-        // Surface materials for buildings ------------------------------------------------
-        Material plaster = SurfaceMat("plastered_wall_02");
-        Material planks = SurfaceMat("raw_plank_wall");
-        Material paintedPlanks = SurfaceMat("distressed_painted_planks");
-        Material adobe = SurfaceMat("clay_plaster");
-        Material brick = SurfaceMat("broken_brick_wall");
-        Material concrete = SurfaceMat("concrete_wall_008");
-        Material rebar = SurfaceMat("rebar_reinforced_concrete");
-        Material clayRoof = SurfaceMat("clay_roof_tiles");
-        Material greyRoof = SurfaceMat("grey_roof_tiles_02");
-        Material ironRoof = SurfaceMat("rusty_corrugated_iron");
-        Material floorPlanks = SurfaceMat("plank_flooring");
+        // Surface materials for buildings (weathered in world space so large walls do not show the texture repeat) -----
+        Material plaster = SurfaceMat("plastered_wall_02", new MatOptions { Grime = 0.6f });
+        Material planks = SurfaceMat("raw_plank_wall", new MatOptions { Grime = 0.35f });
+        Material paintedPlanks = SurfaceMat("distressed_painted_planks", new MatOptions { Grime = 0.45f });
+        Material adobe = SurfaceMat("clay_plaster", new MatOptions { Grime = 0.5f });
+        Material brick = SurfaceMat("broken_brick_wall", new MatOptions { Grime = 0.55f });
+        Material concrete = SurfaceMat("concrete_wall_008", new MatOptions { Grime = 0.8f });
+        Material concreteFloor = SurfaceMat("concrete_wall_008", new MatOptions { Grime = 0.5f, Colour = new Color(0.72f, 0.72f, 0.72f), Variant = "Floor" });
+        Material rebar = SurfaceMat("rebar_reinforced_concrete", new MatOptions { Grime = 0.65f });
+        Material clayRoof = SurfaceMat("clay_roof_tiles", new MatOptions { Grime = 0.3f });
+        Material greyRoof = SurfaceMat("grey_roof_tiles_02", new MatOptions { Grime = 0.3f });
+        Material ironRoof = SurfaceMat("rusty_corrugated_iron", new MatOptions { Grime = 0.25f });
+        Material floorPlanks = SurfaceMat("plank_flooring", new MatOptions { Grime = 0.2f });
 
         List<ClimateProfile> climates = new List<ClimateProfile>
         {
@@ -133,7 +134,7 @@ public static partial class ClimateContentBuilder
             BuildCanyon(dead, cactus, rooibos, dryBranches, nqCliff, rockFace2, nqBoulder, grass, adobe, floorPlanks),
             BuildTropical(palm, jungle, pachira, fern, boulder, grass, paintedPlanks, ironRoof, floorPlanks),
             BuildSwamp(willow, dead, stump, fern, shrub04, rocksMoss1, grass, paintedPlanks, planks, ironRoof, floorPlanks),
-            BuildCity(dead, oak, shrub02, barrier, car, barrel, tyre, trashbag, rim, grass, brick, concrete, rebar)
+            BuildCity(dead, oak, shrub02, barrier, car, barrel, tyre, trashbag, rim, grass, brick, concrete, rebar, concreteFloor)
         };
         return climates;
     }
@@ -181,11 +182,11 @@ public static partial class ClimateContentBuilder
             {
                 s.layers = new[]
                 {
-                    Ground("Grass004", 2.4f, l => { l.smoothness = 0.2f; l.slopeEnd = 26f; l.slopeBlend = 6f; l.tint = new Color(0.93f, 1f, 0.88f); l.noiseBreakup = 0.4f; }),
+                    Ground("Grass004", 2.4f, l => { l.smoothness = 0.12f; l.slopeEnd = 26f; l.slopeBlend = 6f; l.tint = new Color(0.93f, 1f, 0.88f); l.noiseBreakup = 0.4f; }),
                     Ground("sparse_grass", 2.8f, l => { l.slopeEnd = 26f; l.patchCoverage = 0.35f; l.patchScale = 32f; l.strength = 1.2f; }),
-                    Ground("grass_path_2", 1.8f, l => { l.slopeEnd = 22f; l.patchCoverage = 0.1f; l.patchScale = 14f; l.strength = 1.4f; }),
+                    Ground("forrest_ground_01", 2.8f, l => { l.slopeEnd = 22f; l.patchCoverage = 0.2f; l.patchScale = 18f; l.strength = 1.3f; }),
                     Ground("mud_forest", 2.4f, l => { l.shoreBand = 1.8f; l.strength = 2f; l.smoothness = 1.2f; }),
-                    Ground("aerial_grass_rock", 7f, l => { l.slopeStart = 22f; l.slopeEnd = 36f; l.slopeBlend = 4f; l.strength = 1.3f; }),
+                    Ground("aerial_grass_rock", 16f, l => { l.slopeStart = 22f; l.slopeEnd = 36f; l.slopeBlend = 4f; l.strength = 1.3f; l.tint = new Color(0.82f, 0.84f, 0.8f); }),
                     Ground("rock_face_03", 4f, l => { l.slopeStart = 33f; l.slopeBlend = 4f; l.strength = 2f; l.noiseBreakup = 0.5f; })
                 };
                 s.roadLayer = 2;
@@ -265,14 +266,15 @@ public static partial class ClimateContentBuilder
             {
                 s.layers = new[]
                 {
-                    Ground("forrest_ground_03", 2.8f, l => { l.heightEnd = 0.42f; l.heightBlend = 0.06f; l.slopeEnd = 32f; }),
+                    Ground("forrest_ground_01", 2.8f, l => { l.heightEnd = 0.42f; l.heightBlend = 0.06f; l.slopeEnd = 32f; l.tint = new Color(0.85f, 0.88f, 0.8f); }),
                     Ground("sparse_grass", 2.8f, l => { l.heightStart = 0.3f; l.heightEnd = 0.7f; l.heightBlend = 0.06f; l.slopeEnd = 28f; l.strength = 1.1f; }),
-                    Ground("gray_rocks", 6f, l => { l.slopeStart = 22f; l.slopeEnd = 31f; l.slopeBlend = 5f; l.strength = 1.4f; }),
-                    Ground("lichen_rock", 6f, l => { l.slopeStart = 31f; l.slopeBlend = 5f; l.strength = 2f; l.noiseBreakup = 0.5f; }),
+                    Ground("aerial_grass_rock", 16f, l => { l.slopeStart = 22f; l.slopeEnd = 31f; l.slopeBlend = 5f; l.strength = 1.4f; l.tint = new Color(0.82f, 0.84f, 0.8f); }),
+                    Ground("quarry_wall", 9f, l => { l.slopeStart = 31f; l.slopeBlend = 5f; l.strength = 2f; l.noiseBreakup = 0.45f; l.tint = new Color(1.05f, 1.05f, 1.08f); }),
                     Ground("snow_02", 3.5f, l => { l.heightStart = 0.68f; l.heightBlend = 0.05f; l.slopeEnd = 44f; l.slopeBlend = 6f; l.strength = 2.4f; l.noiseBreakup = 0.6f; l.smoothness = 1.1f; }),
-                    Ground("mud_forest", 2.4f, l => { l.shoreBand = 1.2f; l.strength = 2f; })
+                    Ground("mud_forest", 2.4f, l => { l.shoreBand = 1.2f; l.strength = 2f; }),
+                    Ground("gray_rocks", 5f, l => { l.strength = 0f; })
                 };
-                s.roadLayer = 2;
+                s.roadLayer = 6;
                 s.macroScale = 200f; s.macroStrength = 0.16f;
             });
             c.roadMaterial = RoadMat("road_damaged", 2.6f, 10f, 8f, new Color(0.92f, 0.92f, 0.95f));
@@ -327,7 +329,7 @@ public static partial class ClimateContentBuilder
             Range(c, MapParam.ExtraRoadLinks, 1f, 2f);
             Range(c, MapParam.RoadCurveJitter, 0.1f, 0.2f);
             Range(c, MapParam.PlotsPerPoi, 3f, 6f);
-            Range(c, MapParam.TreeDensity, 0.6f, 1.2f);
+            Range(c, MapParam.TreeDensity, 0.8f, 1.3f);
             Range(c, MapParam.BushDensity, 0.5f, 1f);
             Range(c, MapParam.RockDensity, 0.8f, 1.3f);
             Range(c, MapParam.GrassDensity, 0f, 0f);
@@ -346,7 +348,7 @@ public static partial class ClimateContentBuilder
                 {
                     Ground("snow_02", 3.5f, l => { l.slopeEnd = 38f; l.slopeBlend = 6f; l.smoothness = 1.15f; l.noiseBreakup = 0.5f; }),
                     Ground("snow_03", 3f, l => { l.slopeEnd = 34f; l.patchCoverage = 0.25f; l.patchScale = 35f; l.strength = 1.3f; }),
-                    Ground("dark_rock", 4f, l => { l.tint = new Color(2.6f, 2.6f, 2.7f); l.slopeStart = 32f; l.slopeBlend = 5f; l.strength = 2f; l.noiseBreakup = 0.55f; }),
+                    Ground("quarry_wall", 7f, l => { l.tint = new Color(0.86f, 0.9f, 0.98f); l.slopeStart = 32f; l.slopeBlend = 5f; l.strength = 2f; l.noiseBreakup = 0.5f; }),
                     Ground("Ice002", 3.5f, l => { l.shoreBand = 1f; l.strength = 2f; l.smoothness = 1.3f; })
                 };
                 s.roadLayer = 1;
@@ -361,7 +363,7 @@ public static partial class ClimateContentBuilder
             {
                 v.prototypes = new[]
                 {
-                    Proto("Frosted Fir", VegetationKind.Tree, 10f, 5f, p => { p.proceduralTree = snowFir; p.clusterScale = 90f; p.clusterCoverage = 0.35f; p.heightRange = new Vector2(0.05f, 0.72f); p.slopeRange = new Vector2(0f, 32f); p.sink = 0.3f; }),
+                    Proto("Frosted Fir", VegetationKind.Tree, 24f, 4.5f, p => { p.proceduralTree = snowFir; p.clusterScale = 90f; p.clusterCoverage = 0.5f; p.heightRange = new Vector2(0.05f, 0.72f); p.slopeRange = new Vector2(0f, 32f); p.sink = 0.3f; }),
                     Proto("Dead Tree", VegetationKind.Tree, 3f, 8f, p => { p.proceduralTree = dead; p.clusterCoverage = 0.4f; p.slopeRange = new Vector2(0f, 30f); p.sink = 0.2f; }),
                     Proto("Boulder", VegetationKind.Rock, 2f, 7f, p => { UsePrefabs(p, boulder); p.clusterCoverage = 0.4f; p.slopeRange = new Vector2(0f, 45f); p.scaleRange = new Vector2(1.2f, 2.6f); p.sink = 0.4f; p.randomTilt = 15f; p.minAboveWater = 0f; }),
                     Proto("Rock Outcrop", VegetationKind.Rock, 1f, 12f, p => { UsePrefabs(p, rockFace); p.clusterCoverage = 0.4f; p.slopeRange = new Vector2(15f, 50f); p.scaleRange = new Vector2(0.7f, 1.3f); p.alignToGround = 0.7f; p.sink = 0.8f; })
@@ -370,7 +372,7 @@ public static partial class ClimateContentBuilder
             });
 
             c.atmosphere.sunColour = Hex("#f2f6ff"); c.atmosphere.sunIntensity = 1.1f; c.atmosphere.postExposure = -0.2f; c.atmosphere.ambientIntensity = 1.2f;
-            c.atmosphere.fogColour = Hex("#d7e0e8"); c.atmosphere.fogDensity = 0.0024f; c.atmosphere.saturation = -10f; c.atmosphere.temperature = -8f;
+            c.atmosphere.fogColour = Hex("#d7e0e8"); c.atmosphere.fogDensity = 0.0016f; c.atmosphere.saturation = -10f; c.atmosphere.temperature = -8f;
             c.atmosphere.windStrength = 0.9f;
             SkyFromHdri(c.atmosphere, "snow_field_puresky", 18f, 55f);
         });
@@ -497,8 +499,8 @@ public static partial class ClimateContentBuilder
                 s.layers = new[]
                 {
                     Ground("forrest_ground_01", 2.8f, l => { l.slopeEnd = 32f; l.slopeBlend = 6f; l.noiseBreakup = 0.4f; }),
-                    Ground("forest_leaves_02", 3.6f, l => { l.slopeEnd = 30f; l.patchCoverage = 0.4f; l.patchScale = 28f; l.strength = 1.2f; }),
-                    Ground("forrest_ground_03", 2.8f, l => { l.slopeEnd = 30f; l.patchCoverage = 0.3f; l.patchScale = 40f; l.strength = 1.1f; }),
+                    Ground("forest_leaves_02", 3.6f, l => { l.slopeEnd = 30f; l.patchCoverage = 0.25f; l.patchScale = 28f; l.strength = 1.2f; }),
+                    Ground("brown_mud_leaves_01", 2.6f, l => { l.slopeEnd = 30f; l.patchCoverage = 0.4f; l.patchScale = 34f; l.strength = 1.2f; l.noiseBreakup = 0.35f; }),
                     Ground("mud_forest", 2.4f, l => { l.shoreBand = 1.8f; l.strength = 2f; l.smoothness = 1.2f; }),
                     Ground("mossy_rock", 4f, l => { l.slopeStart = 30f; l.slopeBlend = 5f; l.strength = 2f; l.noiseBreakup = 0.5f; })
                 };
@@ -578,7 +580,7 @@ public static partial class ClimateContentBuilder
             {
                 s.layers = new[]
                 {
-                    Ground("red_sand", 4f, l => { l.slopeEnd = 20f; l.slopeBlend = 5f; l.noiseBreakup = 0.4f; }),
+                    Ground("red_sand", 4f, l => { l.slopeEnd = 20f; l.slopeBlend = 5f; l.noiseBreakup = 0.4f; l.smoothness = 0.5f; }),
                     Ground("red_mud_stones", 2.8f, l => { l.slopeStart = 10f; l.slopeEnd = 32f; l.slopeBlend = 5f; l.strength = 1.1f; }),
                     Ground("dry_ground_01", 5f, l => { l.slopeEnd = 18f; l.patchCoverage = 0.2f; l.patchScale = 40f; l.strength = 1.2f; l.tint = new Color(1f, 0.85f, 0.75f); }),
                     Ground("rock_boulder_cracked", 3.5f, l => { l.slopeStart = 24f; l.slopeEnd = 40f; l.slopeBlend = 4f; l.strength = 1.5f; l.tint = new Color(1.05f, 0.82f, 0.7f); }),
@@ -658,7 +660,7 @@ public static partial class ClimateContentBuilder
                 s.layers = new[]
                 {
                     Ground("brown_mud_leaves_01", 2.4f, l => { l.slopeEnd = 32f; l.slopeBlend = 6f; l.noiseBreakup = 0.4f; }),
-                    Ground("Grass004", 2.4f, l => { l.smoothness = 0.2f; l.slopeEnd = 28f; l.patchCoverage = 0.45f; l.patchScale = 30f; l.strength = 1.2f; l.tint = new Color(0.82f, 1.05f, 0.75f); }),
+                    Ground("Grass004", 2.4f, l => { l.smoothness = 0.12f; l.slopeEnd = 28f; l.patchCoverage = 0.45f; l.patchScale = 30f; l.strength = 1.2f; l.tint = new Color(0.82f, 1.05f, 0.75f); }),
                     Ground("Ground080", 3f, l => { l.smoothness = 0.3f; l.shoreBand = 3.5f; l.strength = 2.2f; l.noiseBreakup = 0.5f; }),
                     Ground("damp_beach_sand", 2.5f, l => { l.shoreBand = 1.1f; l.strength = 3f; l.smoothness = 1.3f; }),
                     Ground("seaside_rock", 4f, l => { l.slopeStart = 30f; l.slopeBlend = 5f; l.strength = 2f; })
@@ -690,7 +692,7 @@ public static partial class ClimateContentBuilder
 
             c.atmosphere.sunColour = Hex("#fff3dd"); c.atmosphere.sunIntensity = 1.7f; c.atmosphere.fogColour = Hex("#bcd8e6");
             c.atmosphere.fogDensity = 0.0011f; c.atmosphere.saturation = 12f; c.atmosphere.contrast = 8f; c.atmosphere.windStrength = 0.7f;
-            SkyFromHdri(c.atmosphere, "aristea_wreck_puresky", 30f, 70f);
+            SkyFromHdri(c.atmosphere, "kloofendal_38d_partly_cloudy_puresky", 30f, 70f);
         });
     }
 
@@ -777,7 +779,7 @@ public static partial class ClimateContentBuilder
     // ===================================================================================== Abandoned City
 
     static ClimateProfile BuildCity(TreeRecipe dead, TreeRecipe oak, GameObject[] shrub02, GameObject[] barrier, GameObject[] car, GameObject[] barrel,
-        GameObject[] tyre, GameObject[] trashbag, GameObject[] rim, Material grassMat, Material brick, Material concrete, Material rebar)
+        GameObject[] tyre, GameObject[] trashbag, GameObject[] rim, Material grassMat, Material brick, Material concrete, Material rebar, Material concreteFloor)
     {
         const string name = "City";
         return Profile(name, "abandoned_city", "Abandoned City", c =>
@@ -815,22 +817,22 @@ public static partial class ClimateContentBuilder
             c.structures = Structures(name, Style(name, s =>
             {
                 s.floors = new Vector2Int(2, 5); s.floorHeight = 3.2f; s.gableChance = 0f; s.windowSpacing = 3f; s.windowSize = new Vector2(1.4f, 1.6f);
-                s.windowSill = 0.8f; s.blankWindowChance = 0.1f; s.ruin = 0.55f; s.rubblePerFloor = 8; s.textureScale = 2.7f;
-                s.wallMaterials = new[] { brick, concrete, rebar }; s.floorMaterial = concrete; s.roofMaterial = concrete; s.rubbleMaterial = concrete;
+                s.windowSill = 0.8f; s.blankWindowChance = 0.1f; s.ruin = 0.55f; s.rubblePerFloor = 8; s.textureScale = 3f;
+                s.wallMaterials = new[] { brick, concrete, rebar }; s.floorMaterial = concreteFloor; s.roofMaterial = concreteFloor; s.rubbleMaterial = concrete;
             }));
 
             c.surface = Surface(name, s =>
             {
                 s.layers = new[]
                 {
-                    Ground("cracked_concrete", 3f, l => { l.noiseBreakup = 0.3f; }),
-                    Ground("grass_concrete_pavement", 3f, l => { l.patchCoverage = 0.35f; l.patchScale = 25f; l.strength = 1.2f; }),
-                    Ground("concrete_debris", 3f, l => { l.patchCoverage = 0.3f; l.patchScale = 18f; l.strength = 1.6f; }),
-                    Ground("Grass004", 2.4f, l => { l.smoothness = 0.2f; l.patchCoverage = 0.3f; l.patchScale = 45f; l.strength = 2f; l.tint = new Color(0.85f, 0.9f, 0.7f); }),
-                    Ground("mud_forest", 2.4f, l => { l.shoreBand = 1.2f; l.strength = 2f; }),
-                    Ground("road_damaged", 2.6f, l => { l.strength = 0f; })
+                    // Overgrown lots with old pavement, rubble and bare dirt patches; cracked concrete under building pads.
+                    Ground("forrest_ground_01", 2.8f, l => { l.tint = new Color(0.92f, 0.92f, 0.85f); l.noiseBreakup = 0.4f; l.smoothness = 0.6f; }),
+                    Ground("cracked_concrete", 3f, l => { l.patchCoverage = 0.5f; l.patchScale = 38f; l.strength = 1.4f; l.noiseBreakup = 0.3f; l.smoothness = 0.7f; }),
+                    Ground("concrete_debris", 3f, l => { l.patchCoverage = 0.25f; l.patchScale = 16f; l.strength = 1.8f; }),
+                    Ground("dry_ground_01", 4f, l => { l.patchCoverage = 0.3f; l.patchScale = 26f; l.strength = 1.2f; l.tint = new Color(0.9f, 0.88f, 0.84f); }),
+                    Ground("mud_forest", 2.4f, l => { l.shoreBand = 1.2f; l.strength = 2f; })
                 };
-                s.roadLayer = 5;
+                s.roadLayer = 1;
                 s.macroScale = 120f; s.macroStrength = 0.12f;
             });
             c.roadMaterial = RoadMat("road_damaged", 2.6f, 12f, 8f, Color.white);
@@ -860,7 +862,7 @@ public static partial class ClimateContentBuilder
             });
 
             c.atmosphere.sunColour = Hex("#ffd1a3"); c.atmosphere.sunIntensity = 1.5f; c.atmosphere.fogColour = Hex("#a99886");
-            c.atmosphere.fogDensity = 0.0022f; c.atmosphere.saturation = -25f; c.atmosphere.contrast = 15f; c.atmosphere.temperature = 6f;
+            c.atmosphere.fogDensity = 0.0016f; c.atmosphere.saturation = -25f; c.atmosphere.contrast = 15f; c.atmosphere.temperature = 6f;
             c.atmosphere.vignette = 0.25f; c.atmosphere.windStrength = 0.5f;
             SkyFromHdri(c.atmosphere, "wasteland_clouds_puresky", 15f, 45f);
         });

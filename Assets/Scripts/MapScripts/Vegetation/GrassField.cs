@@ -299,7 +299,7 @@ public sealed class GrassField
             // Cards keep the texture's aspect, so a taller tuft is also a wider one.
             float width = bladeHeight * Mathf.Lerp(1.1f, 1.5f, keep);
             Quaternion rotation = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, normal, 0.5f)) * Quaternion.Euler(0f, yaw, 0f);
-            matrices.Add(Matrix4x4.TRS(new Vector3(p.x, height - 0.03f, p.y), rotation, new Vector3(width, bladeHeight, width)));
+            matrices.Add(Matrix4x4.TRS(new Vector3(p.x, height - 0.06f, p.y), rotation, new Vector3(width, bladeHeight, width)));
             sumY += height;
         }
 

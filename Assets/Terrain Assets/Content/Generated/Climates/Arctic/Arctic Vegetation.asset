@@ -18,10 +18,10 @@ MonoBehaviour:
     prefab: {fileID: 0}
     variants: []
     proceduralTree: {fileID: 11400000, guid: 74fb7c748d53c684a89cf36ff9235c1f, type: 2}
-    densityPerHectare: 10
-    minSpacing: 5
+    densityPerHectare: 24
+    minSpacing: 4.5
     clusterScale: 90
-    clusterCoverage: 0.35
+    clusterCoverage: 0.5
     clusterSoftness: 0.15
     heightRange: {x: 0.05, y: 0.72}
     slopeRange: {x: 0, y: 32}

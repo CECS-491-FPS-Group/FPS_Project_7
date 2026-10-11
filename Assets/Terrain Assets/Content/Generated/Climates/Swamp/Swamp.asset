@@ -113,7 +113,7 @@ MonoBehaviour:
   layout: {fileID: 11400000, guid: 8c222c6e22b6deb409312b323803f45c, type: 2}
   structures: {fileID: 11400000, guid: b8692443c8c9cb747a35174195e7e34d, type: 2}
   surface: {fileID: 11400000, guid: 9e4e9e14baf9ee14b8b193c98145c95b, type: 2}
-  roadMaterial: {fileID: 2100000, guid: a307db091cc77be4292fc53674840573, type: 2}
+  roadMaterial: {fileID: 2100000, guid: b49415c095b16294bba773bd3f0d10a5, type: 2}
   bridgeMaterial: {fileID: 0}
   waterStyle: 1
   waterMaterial: {fileID: 2100000, guid: 22721a1c155131540980a31ba4c36a95, type: 2}

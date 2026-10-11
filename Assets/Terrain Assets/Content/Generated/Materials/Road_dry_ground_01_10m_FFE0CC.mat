@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Road_mud_forest
+  m_Name: Road_dry_ground_01_10m_FFE0CC
   m_Shader: {fileID: 4800000, guid: d5f16dcb24199f840ab80b1747c2d843, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -25,7 +25,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _ARMMap:
-        m_Texture: {fileID: 2800000, guid: 44da962286a78204fb0c29a01902da4e, type: 3}
+        m_Texture: {fileID: 2800000, guid: f993c84998b84b14caaf17987ea01d6d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _AlphaMap:
@@ -33,11 +33,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 0cebfa1d1c9560e4c9bcb80fc2865b25, type: 3}
-        m_Scale: {x: 4.1666665, y: 3.3333333}
+        m_Texture: {fileID: 2800000, guid: 05c9c3a1501fa8c4789485f1bb47913c, type: 3}
+        m_Scale: {x: 2, y: 1.6}
         m_Offset: {x: 0, y: 0}
     - _NormalMap:
-        m_Texture: {fileID: 2800000, guid: c64316ec81ea55344906dbb4a9254522, type: 3}
+        m_Texture: {fileID: 2800000, guid: adff4eda7c5078a4795a384b2b6b2844, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -45,6 +45,7 @@ Material:
     - _AlphaClip: 0
     - _Cull: 2
     - _Cutoff: 0.45
+    - _Grime: 0
     - _NormalStrength: 1
     - _OcclusionStrength: 1
     - _Roughness: 0.8
@@ -57,6 +58,6 @@ Material:
     - _WindHeight: 2
     - _WindSource: 1
     m_Colors:
-    - _BaseColor: {r: 0.9, g: 0.9, b: 0.85, a: 1}
+    - _BaseColor: {r: 1, g: 0.88, b: 0.8, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

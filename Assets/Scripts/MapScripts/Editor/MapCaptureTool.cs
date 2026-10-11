@@ -120,6 +120,15 @@ public static class MapCaptureTool
                     string file = Path.Combine(outputFolder, climate.id + "_" + shot.Key + ".jpg");
                     Render(rig, shot.Value, file);
                 }
+
+                if (System.Environment.CommandLine.Contains("-captureCloseups") && vegetation != null)
+                {
+                    Debug.Log("[MapCaptureTool] " + climate.id + " prototypes: " + string.Join(", ", vegetation.PrototypeNames()));
+                    foreach (KeyValuePair<string, Pose> shot in CloseupShots(rig, vegetation))
+                    {
+                        Render(rig, shot.Value, Path.Combine(outputFolder, climate.id + "_" + shot.Key + ".jpg"));
+                    }
+                }
             }
 
             rig.Generator.Clear();
@@ -245,6 +254,40 @@ public static class MapCaptureTool
         Vector3 down = field + (across - field).normalized * 2f;
         shots.Add(new KeyValuePair<string, Pose>("ground", new Pose(field, Quaternion.LookRotation((Ground(generator, new Vector2(down.x, down.z)) - field).normalized + (across - field).normalized * 0.6f))));
 
+        return shots;
+    }
+
+    /// <summary>Close views of the bush, tree and rock nearest the map centre: one with the sun behind the camera, one looking into the sun.</summary>
+    public static List<KeyValuePair<string, Pose>> CloseupShots(Rig rig, VegetationSpawner vegetation)
+    {
+        List<KeyValuePair<string, Pose>> shots = new List<KeyValuePair<string, Pose>>();
+        Rect world = rig.Generator.WorldRect;
+        Vector3 centre = new Vector3(world.center.x, 0f, world.center.y);
+        Vector3 sunForward = rig.Sun.transform.forward;
+        Vector3 toSun = new Vector3(-sunForward.x, 0f, -sunForward.z);
+        toSun = toSun.sqrMagnitude > 0.0001f ? toSun.normalized : Vector3.forward;
+
+        VegetationKind[] kinds = { VegetationKind.Bush, VegetationKind.Tree, VegetationKind.Rock };
+        float[] distances = { 3.2f, 13f, 5f };
+        for (int k = 0; k < kinds.Length; k++)
+        {
+            VegetationInstance instance;
+            if (!vegetation.TryFindNearest(kinds[k], null, centre, out instance))
+            {
+                continue;
+            }
+
+            float lookHeight = kinds[k] == VegetationKind.Tree ? 4f : 0.6f;
+            Vector3 target = instance.Position + Vector3.up * lookHeight * Mathf.Max(0.5f, instance.Scale);
+            string name = kinds[k].ToString().ToLowerInvariant();
+            for (int side = 0; side < 2; side++)
+            {
+                Vector3 offset = (side == 0 ? toSun : -toSun) * distances[k];
+                Vector3 eyeXZ = instance.Position + offset;
+                Vector3 eye = Ground(rig.Generator, new Vector2(eyeXZ.x, eyeXZ.z)) + Vector3.up * 1.7f;
+                shots.Add(new KeyValuePair<string, Pose>(name + (side == 0 ? "_lit" : "_backlit"), new Pose(eye, Quaternion.LookRotation(target - eye))));
+            }
+        }
         return shots;
     }
 

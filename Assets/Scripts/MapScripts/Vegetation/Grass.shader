@@ -153,7 +153,7 @@ Shader "Custom/Grass"
                 float wrap = saturate(dot(normalWS, mainLight.direction) * 0.6 + 0.4);
                 float back = saturate(dot(-viewWS, mainLight.direction)) * _Translucency * IN.uv.y;
                 float shadow = mainLight.shadowAttenuation * mainLight.distanceAttenuation;
-                float occlusion = lerp(0.6, 1.0, saturate(IN.uv.y * 1.3));
+                float occlusion = lerp(0.72, 1.0, saturate(IN.uv.y * 1.3));
 
                 float3 direct = mainLight.color * (wrap + back) * shadow;
                 float3 ambient = SampleSH(normalWS);

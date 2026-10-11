@@ -45,6 +45,7 @@ Material:
     - _AlphaClip: 0
     - _Cull: 2
     - _Cutoff: 0.45
+    - _Grime: 0
     - _NormalStrength: 1
     - _OcclusionStrength: 1
     - _Roughness: 0.8
@@ -57,6 +58,6 @@ Material:
     - _WindHeight: 2
     - _WindSource: 1
     m_Colors:
-    - _BaseColor: {r: 0.62, g: 0.6, b: 0.58, a: 1}
+    - _BaseColor: {r: 1.2, g: 1.18, b: 1.15, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

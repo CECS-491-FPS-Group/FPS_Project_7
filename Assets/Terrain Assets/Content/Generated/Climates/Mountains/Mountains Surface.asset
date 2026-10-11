@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Mountains Surface
   m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
   layers:
-  - name: forrest_ground_03
-    albedo: {fileID: 2800000, guid: e8f385e74a1714c429a667826d2cbe5b, type: 3}
-    normal: {fileID: 2800000, guid: 4f5ae64a45cee5745a0dbe011eec2ffa, type: 3}
-    arm: {fileID: 2800000, guid: 09205a9bb6853c8449f0e9479048e0ec, type: 3}
-    tint: {r: 1, g: 1, b: 1, a: 1}
+  - name: forrest_ground_01
+    albedo: {fileID: 2800000, guid: e6fdeebd19d0cda419bf76ce94788478, type: 3}
+    normal: {fileID: 2800000, guid: 57cfd68ce7b13234ea46e1908cc777f7, type: 3}
+    arm: {fileID: 2800000, guid: 3daf448ab6854b3418e7df312154f2de, type: 3}
+    tint: {r: 0.85, g: 0.88, b: 0.8, a: 1}
     tileSize: 2.8
     smoothness: 0.38
     normalStrength: 1
@@ -51,12 +51,12 @@ MonoBehaviour:
     patchScale: 25
     noiseBreakup: 0.35
     strength: 1.1
-  - name: gray_rocks
-    albedo: {fileID: 2800000, guid: c29257c2a7f6a3f4da160f114e44bc23, type: 3}
-    normal: {fileID: 2800000, guid: 25fdb7ee65382d34c9c7e42dbd592505, type: 3}
-    arm: {fileID: 2800000, guid: ebd23899ca74e144ea0c90a1729727a1, type: 3}
-    tint: {r: 1, g: 1, b: 1, a: 1}
-    tileSize: 6
+  - name: aerial_grass_rock
+    albedo: {fileID: 2800000, guid: ffa5ad43b462a3840934285b4b56b16e, type: 3}
+    normal: {fileID: 2800000, guid: 358976b01a7479e478ac33e33715fd44, type: 3}
+    arm: {fileID: 2800000, guid: b34213912c36354488f230f815eab22b, type: 3}
+    tint: {r: 0.82, g: 0.84, b: 0.8, a: 1}
+    tileSize: 16
     smoothness: 0.38
     normalStrength: 1
     heightStart: 0
@@ -70,12 +70,12 @@ MonoBehaviour:
     patchScale: 25
     noiseBreakup: 0.35
     strength: 1.4
-  - name: lichen_rock
-    albedo: {fileID: 2800000, guid: 40a734a92deb0f24f829f2979fd430ee, type: 3}
-    normal: {fileID: 2800000, guid: 28516984fec36be4888b1abe3e77833a, type: 3}
-    arm: {fileID: 2800000, guid: fcf5c3c080fef0b4481902fa63c51562, type: 3}
-    tint: {r: 1, g: 1, b: 1, a: 1}
-    tileSize: 6
+  - name: quarry_wall
+    albedo: {fileID: 2800000, guid: c8351bd2a0e8ff946b2db65acc3b930d, type: 3}
+    normal: {fileID: 2800000, guid: 55731c8eb2d8afa4a92868c05200c3bb, type: 3}
+    arm: {fileID: 2800000, guid: cb0dbe22bbe0963498d46dc4f72c5d0e, type: 3}
+    tint: {r: 1.05, g: 1.05, b: 1.08, a: 1}
+    tileSize: 9
     smoothness: 0.38
     normalStrength: 1
     heightStart: 0
@@ -87,7 +87,7 @@ MonoBehaviour:
     shoreBand: 0
     patchCoverage: 1
     patchScale: 25
-    noiseBreakup: 0.5
+    noiseBreakup: 0.45
     strength: 2
   - name: snow_02
     albedo: {fileID: 2800000, guid: bd7d50337defc9f4dadbc8f8f3b1bc38, type: 3}
@@ -127,7 +127,26 @@ MonoBehaviour:
     patchScale: 25
     noiseBreakup: 0.35
     strength: 2
-  roadLayer: 2
+  - name: gray_rocks
+    albedo: {fileID: 2800000, guid: c29257c2a7f6a3f4da160f114e44bc23, type: 3}
+    normal: {fileID: 2800000, guid: 25fdb7ee65382d34c9c7e42dbd592505, type: 3}
+    arm: {fileID: 2800000, guid: ebd23899ca74e144ea0c90a1729727a1, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 5
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 0
+  roadLayer: 6
   roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
   roadTintStrength: 0.2
   roadEdge: {x: 0.45, y: 0.8}

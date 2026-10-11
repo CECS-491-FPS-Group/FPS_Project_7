@@ -104,7 +104,7 @@ MonoBehaviour:
   layout: {fileID: 11400000, guid: 5a63e46e21385784091340e4968e2a61, type: 2}
   structures: {fileID: 11400000, guid: 1e0dbe6cdf5a5b24abe1b4ba93c07b10, type: 2}
   surface: {fileID: 11400000, guid: ad98a1e56caa890479a54314668a6b40, type: 2}
-  roadMaterial: {fileID: 2100000, guid: aa25b2ae908642048a3df670879b0169, type: 2}
+  roadMaterial: {fileID: 2100000, guid: 9f511f59a030f3f43b17ebddf4466bd8, type: 2}
   bridgeMaterial: {fileID: 0}
   waterStyle: 1
   waterMaterial: {fileID: 2100000, guid: 3eba430320a9d5b4a9e57bfad0094fef, type: 2}
@@ -128,7 +128,7 @@ MonoBehaviour:
     ambientGround: {r: 0.6948095, g: 0.70163214, b: 0.5580751, a: 0.40962806}
     fog: 1
     fogColour: {r: 0.6627451, g: 0.59607846, b: 0.5254902, a: 1}
-    fogDensity: 0.0022
+    fogDensity: 0.0016
     postExposure: 0
     contrast: 15
     saturation: -25

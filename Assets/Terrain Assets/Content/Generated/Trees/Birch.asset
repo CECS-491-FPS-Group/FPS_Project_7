@@ -18,13 +18,13 @@ MonoBehaviour:
   trunkRadius: 0.22
   taper: 0.25
   lean: 0.04
-  crownStart: 0.45
-  crownRadius: 2.8
-  branchCount: 8
-  cardsPerBranch: 10
-  cardSize: 1.8
+  crownStart: 0.36
+  crownRadius: 3
+  branchCount: 10
+  cardsPerBranch: 14
+  cardSize: 1.9
   droop: 0.3
   barkMaterial: {fileID: 2100000, guid: 7136e2a6dced54f469423c30d29c8184, type: 2}
   leafMaterial: {fileID: 2100000, guid: dbe9d8dcc5aa27e42816a2191715491b, type: 2}
-  barkTile: 1.5
+  barkTile: 1.2
   leafTintVariation: 0.18

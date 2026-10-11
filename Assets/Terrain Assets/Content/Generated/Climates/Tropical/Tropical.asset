@@ -122,7 +122,7 @@ MonoBehaviour:
   layout: {fileID: 11400000, guid: 6346300a41b68294c932210ebad962b1, type: 2}
   structures: {fileID: 11400000, guid: 7fd148959189bd34ea4e7b002c1d38e3, type: 2}
   surface: {fileID: 11400000, guid: fe4d3b2df07584945a8232fde9fd0102, type: 2}
-  roadMaterial: {fileID: 2100000, guid: ee0ee9482a710524e957cc95f00550f1, type: 2}
+  roadMaterial: {fileID: 2100000, guid: 46008ac8b8dfff34a8435021dd4f2fc7, type: 2}
   bridgeMaterial: {fileID: 0}
   waterStyle: 1
   waterMaterial: {fileID: 2100000, guid: 31bd9cc5276a10745b1f1ccfaee46a9f, type: 2}
@@ -130,20 +130,20 @@ MonoBehaviour:
   atmosphere:
     sunColour: {r: 1, g: 0.9529412, b: 0.8666667, a: 1}
     sunIntensity: 1.7
-    sunElevation: 46.66992
-    sunAzimuth: 314.73633
+    sunElevation: 37.70508
+    sunAzimuth: 306.12305
     shadowStrength: 0.9
-    skyCubemap: {fileID: 8900000, guid: de6197e4f454f0147b3d39a509d4d8ee, type: 3}
+    skyCubemap: {fileID: 8900000, guid: fffcae8979a15704584df29edea430b2, type: 3}
     skyRotation: 0
     skyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
     skyGroundColour: {r: 0.37, g: 0.35, b: 0.34, a: 1}
     atmosphereThickness: 1
-    skyExposure: 0.71862656
+    skyExposure: 1.7100934
     ambientIntensity: 1
     useTrilightAmbient: 1
-    ambientSky: {r: 1.4020947, g: 1.4424838, b: 1.5982383, a: 1.1498026}
-    ambientEquator: {r: 0.6895475, g: 0.7572334, b: 0.91382563, a: 1.1498026}
-    ambientGround: {r: 0.24134162, g: 0.26503167, b: 0.31983897, a: 0.4024309}
+    ambientSky: {r: 0.82402366, g: 0.9550838, b: 1.1864752, a: 2.7361495}
+    ambientEquator: {r: 1.0840704, g: 1.1580453, b: 1.2265773, a: 2.7361495}
+    ambientGround: {r: 0.37942466, g: 0.40531585, b: 0.42930204, a: 0.95765233}
     fog: 1
     fogColour: {r: 0.7372549, g: 0.84705883, b: 0.9019608, a: 1}
     fogDensity: 0.0011

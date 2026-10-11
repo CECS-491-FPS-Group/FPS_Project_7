@@ -14,15 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TreeRecipe
   form: 1
   variants: 4
-  height: {x: 10, y: 16}
-  trunkRadius: 0.4
-  taper: 0.3
+  height: {x: 9, y: 14}
+  trunkRadius: 0.52
+  taper: 0.32
   lean: 0.06
-  crownStart: 0.42
-  crownRadius: 4.4
-  branchCount: 9
-  cardsPerBranch: 12
-  cardSize: 2.4
+  crownStart: 0.3
+  crownRadius: 5
+  branchCount: 12
+  cardsPerBranch: 16
+  cardSize: 2.6
   droop: 0.15
   barkMaterial: {fileID: 2100000, guid: 5f0bb3813ba7be94588f74eb2d659b4e, type: 2}
   leafMaterial: {fileID: 2100000, guid: 2e1a32f4d98f24643b225cf6084f69bf, type: 2}
