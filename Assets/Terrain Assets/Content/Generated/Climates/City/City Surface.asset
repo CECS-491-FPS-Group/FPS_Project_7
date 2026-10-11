@@ -1,0 +1,138 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3df78e3e0f0eb341964a72a985899df, type: 3}
+  m_Name: City Surface
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
+  layers:
+  - name: cracked_concrete
+    albedo: {fileID: 2800000, guid: e84935bb28ef7694382cb7f641bc8f35, type: 3}
+    normal: {fileID: 2800000, guid: e83651068a9950444b944164e059a4dc, type: 3}
+    arm: {fileID: 2800000, guid: 05d2dbc940f1f20488c42ea8dc401602, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.3
+    strength: 1
+  - name: grass_concrete_pavement
+    albedo: {fileID: 2800000, guid: 145a49b6506b047499be8eb3c75fb92d, type: 3}
+    normal: {fileID: 2800000, guid: a6506f212177e364c828fbdd107de538, type: 3}
+    arm: {fileID: 2800000, guid: dd0aae548ca8f724da2234100a4d9766, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.35
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1.2
+  - name: concrete_debris
+    albedo: {fileID: 2800000, guid: b7c2199d4249c5b419b02491dfb594fd, type: 3}
+    normal: {fileID: 2800000, guid: b6f091bac3f255641976a50708115734, type: 3}
+    arm: {fileID: 2800000, guid: c46abff04527e2f49a7e90f1baeea82f, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.3
+    patchScale: 18
+    noiseBreakup: 0.35
+    strength: 1.6
+  - name: Grass004
+    albedo: {fileID: 2800000, guid: fe64170b265de0e4d9390e91d4cfe479, type: 3}
+    normal: {fileID: 2800000, guid: ebfbe5427d182764da1874302142c205, type: 3}
+    arm: {fileID: 2800000, guid: 7f4b7609905f7304f967b4ff4b4f4a31, type: 3}
+    tint: {r: 0.85, g: 0.9, b: 0.7, a: 1}
+    tileSize: 2.4
+    smoothness: 0.2
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.3
+    patchScale: 45
+    noiseBreakup: 0.35
+    strength: 2
+  - name: mud_forest
+    albedo: {fileID: 2800000, guid: 0cebfa1d1c9560e4c9bcb80fc2865b25, type: 3}
+    normal: {fileID: 2800000, guid: c64316ec81ea55344906dbb4a9254522, type: 3}
+    arm: {fileID: 2800000, guid: 44da962286a78204fb0c29a01902da4e, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.4
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 1.2
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 2
+  - name: road_damaged
+    albedo: {fileID: 2800000, guid: 8d07ac8a0a7de36409b207c41d04014c, type: 3}
+    normal: {fileID: 2800000, guid: 9632c56057b7f9f45b106be671576d2d, type: 3}
+    arm: {fileID: 2800000, guid: c6fcd6b1d38f73c4ab802a85bbb05e16, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.6
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 0
+  roadLayer: 5
+  roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
+  roadTintStrength: 0.2
+  roadEdge: {x: 0.45, y: 0.8}
+  heightBlendDepth: 0.15
+  macroScale: 120
+  macroStrength: 0.12
+  wetBand: 1.2
+  wetness: 0.55

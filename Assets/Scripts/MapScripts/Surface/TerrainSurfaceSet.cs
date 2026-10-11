@@ -8,17 +8,21 @@ public class SurfaceLayer
 {
     public string name = "Layer";
 
-    [Tooltip("RGB colour with height (displacement) in alpha. Built by Tools > Map > Pack Terrain Textures.")]
-    public Texture2D albedoHeight;
+    [Tooltip("Colour map (sRGB, BC7).")]
+    [UnityEngine.Serialization.FormerlySerializedAs("albedoHeight")]
+    public Texture2D albedo;
     [Tooltip("Tangent-space normal map, OpenGL convention, imported as linear BC5.")]
     public Texture2D normal;
+    [Tooltip("Packed map: R ambient occlusion (also used as the blend height), G roughness. Linear BC5.")]
+    public Texture2D arm;
 
     public Color tint = Color.white;
     [Tooltip("Metres covered by one repeat of the texture.")]
     [Min(0.1f)]
     public float tileSize = 4f;
-    [Range(0f, 1f)]
-    public float smoothness = 0.08f;
+    [Tooltip("Multiplier on smoothness from the roughness map, or the smoothness itself when there is no map.")]
+    [Range(0f, 2f)]
+    public float smoothness = 1f;
     [Range(0f, 2f)]
     public float normalStrength = 1f;
 
@@ -43,6 +47,14 @@ public class SurfaceLayer
     [Min(0f)]
     public float shoreBand = 0f;
 
+    [Header("Patches")]
+    [Tooltip("Fraction of the band the layer covers in noise patches. 1 covers the whole band; lower values scatter it in clumps, for dirt patches in a meadow or moss on a forest floor.")]
+    [Range(0f, 1f)]
+    public float patchCoverage = 1f;
+    [Tooltip("Size of the patches in metres.")]
+    [Min(1f)]
+    public float patchScale = 25f;
+
     [Header("Breakup")]
     [Tooltip("How strongly world-space noise wobbles this layer's height and slope edges, so boundaries look organic.")]
     [Range(0f, 1f)]
@@ -66,6 +78,8 @@ public class TerrainSurfaceSet : ScriptableObject
     public Color roadTint = new Color(0.55f, 0.52f, 0.48f);
     [Range(0f, 1f)]
     public float roadTintStrength = 0.2f;
+    [Tooltip("Where the road and pad paint starts and becomes solid along the carve mask (0 at the outer shoulder, 1 at the centreline).")]
+    public Vector2 roadEdge = new Vector2(0.45f, 0.8f);
 
     [Header("Blending")]
     [Tooltip("Height-map contrast used when layers overlap. Small values give crisp, rock-between-grass transitions.")]
@@ -86,11 +100,13 @@ public class TerrainSurfaceSet : ScriptableObject
 
     static readonly int AlbedoArrayId = Shader.PropertyToID("_AlbedoArray");
     static readonly int NormalArrayId = Shader.PropertyToID("_NormalArray");
+    static readonly int MaskArrayId = Shader.PropertyToID("_MaskArray");
     static readonly int LayerCountId = Shader.PropertyToID("_LayerCount");
     static readonly int LayerTintId = Shader.PropertyToID("_LayerTint");
     static readonly int LayerHeightId = Shader.PropertyToID("_LayerHeight");
     static readonly int LayerSlopeId = Shader.PropertyToID("_LayerSlope");
     static readonly int LayerParamsId = Shader.PropertyToID("_LayerParams");
+    static readonly int LayerPatchId = Shader.PropertyToID("_LayerPatch");
     static readonly int MinHeightId = Shader.PropertyToID("_MinHeight");
     static readonly int MaxHeightId = Shader.PropertyToID("_MaxHeight");
     static readonly int SeaLevelId = Shader.PropertyToID("_SeaLevel");
@@ -119,12 +135,14 @@ public class TerrainSurfaceSet : ScriptableObject
         {
             material.SetTexture(AlbedoArrayId, arrays[0]);
             material.SetTexture(NormalArrayId, arrays[1]);
+            material.SetTexture(MaskArrayId, arrays[2]);
         }
 
         Vector4[] tint = new Vector4[MaxLayers];
         Vector4[] height = new Vector4[MaxLayers];
         Vector4[] slope = new Vector4[MaxLayers];
         Vector4[] parameters = new Vector4[MaxLayers];
+        Vector4[] patches = new Vector4[MaxLayers];
 
         for (int i = 0; i < count; i++)
         {
@@ -134,6 +152,7 @@ public class TerrainSurfaceSet : ScriptableObject
             height[i] = new Vector4(layer.heightStart, Mathf.Max(layer.heightStart, layer.heightEnd), layer.heightBlend, layer.shoreBand);
             slope[i] = new Vector4(layer.slopeStart, Mathf.Max(layer.slopeStart, layer.slopeEnd), layer.slopeBlend, layer.noiseBreakup);
             parameters[i] = new Vector4(1f / Mathf.Max(0.1f, layer.tileSize), layer.smoothness, layer.normalStrength, 0f);
+            patches[i] = new Vector4(1f / Mathf.Max(1f, layer.patchScale), layer.patchCoverage, i * 37.17f, 0f);
         }
 
         material.SetFloat(LayerCountId, count);
@@ -141,12 +160,15 @@ public class TerrainSurfaceSet : ScriptableObject
         material.SetVectorArray(LayerHeightId, height);
         material.SetVectorArray(LayerSlopeId, slope);
         material.SetVectorArray(LayerParamsId, parameters);
+        material.SetVectorArray(LayerPatchId, patches);
         material.SetFloat(MinHeightId, minHeight);
         material.SetFloat(MaxHeightId, Mathf.Max(minHeight + 0.01f, maxHeight));
         material.SetFloat(SeaLevelId, seaLevel);
         material.SetFloat(RoadLayerId, roadLayer >= 0 && roadLayer < count ? roadLayer : -1);
         Color road = roadTint.linear;
         material.SetVector(RoadTintId, new Vector4(road.r, road.g, road.b, roadTintStrength));
+        material.SetFloat("_RoadEdgeStart", roadEdge.x);
+        material.SetFloat("_RoadEdgeEnd", Mathf.Max(roadEdge.x + 0.01f, roadEdge.y));
         material.SetFloat(HeightBlendDepthId, heightBlendDepth);
         material.SetVector(MacroId, new Vector4(1f / Mathf.Max(1f, macroScale), macroStrength, 0f, 0f));
         material.SetVector(WetId, new Vector4(wetBand, wetness, 0f, 0f));
@@ -156,7 +178,7 @@ public class TerrainSurfaceSet : ScriptableObject
     public Texture[] GetArrays()
     {
         Texture[] arrays;
-        if (arrayCache.TryGetValue(this, out arrays) && arrays[0] != null && arrays[1] != null)
+        if (arrayCache.TryGetValue(this, out arrays) && arrays.Length == 3 && arrays[0] != null && arrays[1] != null && arrays[2] != null)
         {
             return arrays;
         }
@@ -169,16 +191,19 @@ public class TerrainSurfaceSet : ScriptableObject
 
         Texture2D[] albedo = new Texture2D[count];
         Texture2D[] normals = new Texture2D[count];
+        Texture2D[] masks = new Texture2D[count];
         for (int i = 0; i < count; i++)
         {
-            albedo[i] = layers[i].albedoHeight;
+            albedo[i] = layers[i].albedo;
             normals[i] = layers[i].normal;
+            masks[i] = layers[i].arm;
         }
 
         arrays = new[]
         {
             TextureArrayBuilder.Build(name + " Albedo", albedo, false, TextureArrayBuilder.Fallback.Grey),
-            TextureArrayBuilder.Build(name + " Normal", normals, true, TextureArrayBuilder.Fallback.FlatNormal)
+            TextureArrayBuilder.Build(name + " Normal", normals, true, TextureArrayBuilder.Fallback.FlatNormal),
+            TextureArrayBuilder.Build(name + " Mask", masks, true, TextureArrayBuilder.Fallback.Mask)
         };
         arrayCache[this] = arrays;
         return arrays;

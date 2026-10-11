@@ -28,6 +28,10 @@ public class AtmosphereSettings
     public float shadowStrength = 0.9f;
 
     [Header("Sky")]
+    [Tooltip("HDRI sky imported as a cubemap. When set it replaces the procedural sky and also drives reflections. Leave empty for the procedural sky.")]
+    public Cubemap skyCubemap;
+    [Tooltip("Rotation of the HDRI sky around the vertical axis, in degrees.")]
+    public float skyRotation;
     public Color skyTint = new Color(0.5f, 0.5f, 0.5f);
     public Color skyGroundColour = new Color(0.37f, 0.35f, 0.34f);
     [Range(0f, 5f)]
@@ -36,6 +40,14 @@ public class AtmosphereSettings
     public float skyExposure = 1.3f;
     [Range(0f, 8f)]
     public float ambientIntensity = 1f;
+    [Tooltip("Use the three colours below for ambient light instead of integrating the sky. HDRI skies set this, because integrating them counts the sun twice.")]
+    public bool useTrilightAmbient;
+    [ColorUsage(false, true)]
+    public Color ambientSky = new Color(0.45f, 0.55f, 0.7f);
+    [ColorUsage(false, true)]
+    public Color ambientEquator = new Color(0.45f, 0.48f, 0.5f);
+    [ColorUsage(false, true)]
+    public Color ambientGround = new Color(0.2f, 0.18f, 0.15f);
 
     [Header("Fog")]
     public bool fog = true;

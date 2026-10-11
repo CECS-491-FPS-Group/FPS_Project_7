@@ -1,9 +1,25 @@
 using UnityEngine;
 
+public enum RoadLayoutMode
+{
+    Organic,
+    Grid
+}
+
 [CreateAssetMenu(menuName = "Map/Layout Settings")]
 /// <summary>Tunables for points of interest, roads, bridges, road mesh and building pads.</summary>
 public class LayoutSettings : UpdatableData
 {
+    [Header("Road Layout")]
+    [Tooltip("Organic connects scattered points with winding roads. Grid lays intersections on a jittered grid, for towns and cities.")]
+    public RoadLayoutMode roadLayout = RoadLayoutMode.Organic;
+    [Tooltip("Grid mode: chance that a street between neighbouring intersections is left out. Connectivity is always kept.")]
+    [Range(0f, 0.6f)]
+    public float gridMissingLinks = 0.12f;
+    [Tooltip("Grid mode: sideways jitter of intersections as a fraction of the block size.")]
+    [Range(0f, 0.3f)]
+    public float gridJitter = 0.1f;
+
     [Header("Points of Interest")]
     [Min(2)]
     public int poiCount = 8;

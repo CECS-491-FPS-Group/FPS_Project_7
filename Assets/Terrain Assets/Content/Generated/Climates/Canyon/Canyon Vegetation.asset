@@ -1,0 +1,212 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70f1710b13345ec47b193d715d0da4f7, type: 3}
+  m_Name: Canyon Vegetation
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationSet
+  prototypes:
+  - name: Dead Tree
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: c157201e2a4984043a7fcd0f7fa24cb9, type: 2}
+    densityPerHectare: 1.2
+    minSpacing: 10
+    clusterScale: 70
+    clusterCoverage: 0.5
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 25}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.2
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Cactus
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 996b18d170eed7a4e89a092bd0e80977, type: 2}
+    densityPerHectare: 1.5
+    minSpacing: 6
+    clusterScale: 70
+    clusterCoverage: 0.45
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 22}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.1
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Rooibos
+    kind: 1
+    prefab: {fileID: 4960549178082655918, guid: 761ec8b0b6b669c43849912179a0c5e5, type: 3}
+    variants:
+    - {fileID: 6608732880604954842, guid: 32748723235d0fc42b8f9d18ad7652e2, type: 3}
+    - {fileID: 4955206458910732630, guid: 57f60857a788fbc4e9ddb8815d245e44, type: 3}
+    - {fileID: 289381120418756837, guid: 1cf5fd205776a2d4b9b3488ffb1e51c5, type: 3}
+    - {fileID: 1333857115331711214, guid: 9979b3ad876fa38449ded5c8626d6601, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 6
+    minSpacing: 2
+    clusterScale: 70
+    clusterCoverage: 0.5
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 28}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 1, y: 1.8}
+    alignToGround: 0.5
+    randomTilt: 2
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 160
+  - name: Dry Branches
+    kind: 1
+    prefab: {fileID: 7055014662316481224, guid: e62a3344f2a6b7844a66bd1a222ea891, type: 3}
+    variants:
+    - {fileID: 1585812027347476169, guid: 3ae2d2acbc510b34695c519000855122, type: 3}
+    - {fileID: 8028894272393095290, guid: cfd4be4a724934a469962eb62b0adb6b, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 3
+    minSpacing: 3
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.9, y: 1.5}
+    alignToGround: 0.8
+    randomTilt: 2
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 120
+  - name: Cliff Boulders
+    kind: 2
+    prefab: {fileID: 4566243898298236321, guid: 72ebf57c710303642950743a2e6b0993, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 1
+    minSpacing: 16
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 10, y: 50}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.7, y: 1.3}
+    alignToGround: 0.5
+    randomTilt: 2
+    sink: 0.8
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  - name: Sandstone Face
+    kind: 2
+    prefab: {fileID: 8678229500622667714, guid: e37b76f5a7c9066479c7c78234627539, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 1.5
+    minSpacing: 10
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 20, y: 60}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.8, y: 1.5}
+    alignToGround: 0.8
+    randomTilt: 2
+    sink: 0.8
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  - name: Boulder
+    kind: 2
+    prefab: {fileID: 4480503690847728842, guid: fb03360ed9c3d9f42bd2b896326fce84, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 2
+    minSpacing: 6
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.8, y: 1.6}
+    alignToGround: 0
+    randomTilt: 10
+    sink: 0.3
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  grass:
+    enabled: 1
+    densityPerSquareMetre: 0.6
+    baseColour: {r: 0.41568628, g: 0.32156864, b: 0.19607843, a: 1}
+    tipColour: {r: 0.7607843, g: 0.63529414, b: 0.41960785, a: 1}
+    dryColour: {r: 0.8156863, g: 0.7058824, b: 0.5176471, a: 1}
+    dryAmount: 0.6
+    bladeHeight: {x: 0.15, y: 0.35}
+    bladeWidth: 0.05
+    heightRange: {x: 0, y: 1}
+    maxSlope: 20
+    minAboveWater: 0.6
+    roadClearance: 1
+    patchScale: 12
+    patchCoverage: 0.3
+    drawDistance: 55

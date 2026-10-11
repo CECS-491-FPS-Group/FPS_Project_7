@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 817c41da2007460439381965439d251e, type: 3}
+  m_Name: Hillside Buildings
+  m_EditorClassIdentifier: Assembly-CSharp::BuildingStyle
+  floors: {x: 1, y: 2}
+  floorHeight: 3
+  wallThickness: 0.25
+  gableChance: 0.85
+  gablePitch: 0.38
+  windowSpacing: 3.2
+  windowSize: {x: 1.2, y: 1.3}
+  windowSill: 0.9
+  doorSize: {x: 1.3, y: 2.2}
+  blankWindowChance: 0.15
+  backDoorChance: 0.5
+  ruin: 0
+  rubblePerFloor: 6
+  wallMaterials:
+  - {fileID: 2100000, guid: cb0800dd28515b9459459bd748692f93, type: 2}
+  - {fileID: 2100000, guid: cb0800dd28515b9459459bd748692f93, type: 2}
+  - {fileID: 2100000, guid: 1a5ebecb6595dde4aa815ed7f29b6c63, type: 2}
+  floorMaterial: {fileID: 2100000, guid: 9a61d5547555bf441a844b8cf71934bb, type: 2}
+  roofMaterial: {fileID: 2100000, guid: a135945acfb6b464db9187f883ee6b95, type: 2}
+  rubbleMaterial: {fileID: 2100000, guid: cb0800dd28515b9459459bd748692f93, type: 2}
+  textureScale: 2.5

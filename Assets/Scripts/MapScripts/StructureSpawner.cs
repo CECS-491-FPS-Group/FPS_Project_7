@@ -9,6 +9,7 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
     public bool rebuildOnLayout = true;
 
     Transform container;
+    readonly List<Mesh> builtMeshes = new List<Mesh>();
     readonly List<int> roadBuffer = new List<int>(32);
 
     public int BuildingCount { get; private set; }
@@ -79,7 +80,7 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
 
         DeterministicRandom rng = DeterministicRandom.ForChunk(terrainGenerator.Seed, 0, 0, 0x5B);
 
-        if (settings.HasBuildingPrefabs)
+        if (settings.HasBuildingPrefabs || settings.HasProceduralBuildings)
         {
             SpawnBuildings(layout, settings, ref rng, renders, layer);
         }
@@ -104,6 +105,12 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
 
     public void Clear()
     {
+        for (int i = 0; i < builtMeshes.Count; i++)
+        {
+            GeneratedObjects.Destroy(builtMeshes[i]);
+        }
+        builtMeshes.Clear();
+
         if (container == null)
         {
             return;
@@ -130,6 +137,15 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
         for (int i = 0; i < plots.Length; i++)
         {
             BuildingPlot plot = plots[i];
+
+            bool procedural = settings.HasProceduralBuildings && (!settings.HasBuildingPrefabs || rng.NextChance(settings.proceduralShare));
+            if (procedural)
+            {
+                SpawnProcedural(layout, settings, plot, ref rng, renders, layer);
+                BuildingCount++;
+                continue;
+            }
+
             GameObject prefab = settings.buildingPrefabs[rng.NextInt(0, settings.buildingPrefabs.Length)];
             if (prefab == null)
             {
@@ -158,6 +174,39 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
             Finish(instance, renders, layer);
             BuildingCount++;
         }
+    }
+
+    /// <summary>Aligns the building with its pad and turns it in 90 degree steps so the front door faces the nearest road.</summary>
+    void SpawnProcedural(WorldLayout layout, StructureSettings settings, BuildingPlot plot, ref DeterministicRandom rng, bool renders, int layer)
+    {
+        float baseYaw = -plot.Rotation * Mathf.Rad2Deg;
+        int quarter = 0;
+
+        if (settings.faceNearestRoad && layout.Roads != null && layout.Roads.SegmentCount > 0)
+        {
+            Vector3 nearest = NearestRoadPoint(layout.Roads, plot.Centre);
+            Vector2 toRoad = new Vector2(nearest.x - plot.Centre.x, nearest.z - plot.Centre.y);
+            float best = float.MinValue;
+            for (int k = 0; k < 4; k++)
+            {
+                float yawRad = (baseYaw + 90f * k) * Mathf.Deg2Rad;
+                float facing = Mathf.Sin(yawRad) * toRoad.x + Mathf.Cos(yawRad) * toRoad.y;
+                if (facing > best)
+                {
+                    best = facing;
+                    quarter = k;
+                }
+            }
+        }
+
+        float fill = settings.buildingFootprintFill;
+        Vector2 size = (quarter & 1) == 0
+            ? new Vector2(plot.HalfExtents.x, plot.HalfExtents.y) * 2f * fill
+            : new Vector2(plot.HalfExtents.y, plot.HalfExtents.x) * 2f * fill;
+
+        GameObject building = ProceduralBuilding.Build(container, new Vector3(plot.Centre.x, plot.Height, plot.Centre.y),
+            baseYaw + 90f * quarter, size, settings.buildingStyle, ref rng, layer, renders, builtMeshes);
+        building.isStatic = true;
     }
 
     void SpawnBridges(WorldLayout layout, StructureSettings settings, bool renders, int layer)

@@ -1,0 +1,138 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3df78e3e0f0eb341964a72a985899df, type: 3}
+  m_Name: Mountains Surface
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
+  layers:
+  - name: forrest_ground_03
+    albedo: {fileID: 2800000, guid: e8f385e74a1714c429a667826d2cbe5b, type: 3}
+    normal: {fileID: 2800000, guid: 4f5ae64a45cee5745a0dbe011eec2ffa, type: 3}
+    arm: {fileID: 2800000, guid: 09205a9bb6853c8449f0e9479048e0ec, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.8
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 0.42
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 32
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1
+  - name: sparse_grass
+    albedo: {fileID: 2800000, guid: d95faff2b9987e94b9a17b5c8e8268f6, type: 3}
+    normal: {fileID: 2800000, guid: ba35691cbc42c0d4d9b7590892c08df2, type: 3}
+    arm: {fileID: 2800000, guid: e098ff431664d9b479e855c3d9fc5105, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.8
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0.3
+    heightEnd: 0.7
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 28
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1.1
+  - name: gray_rocks
+    albedo: {fileID: 2800000, guid: c29257c2a7f6a3f4da160f114e44bc23, type: 3}
+    normal: {fileID: 2800000, guid: 25fdb7ee65382d34c9c7e42dbd592505, type: 3}
+    arm: {fileID: 2800000, guid: ebd23899ca74e144ea0c90a1729727a1, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 6
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 22
+    slopeEnd: 31
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1.4
+  - name: lichen_rock
+    albedo: {fileID: 2800000, guid: 40a734a92deb0f24f829f2979fd430ee, type: 3}
+    normal: {fileID: 2800000, guid: 28516984fec36be4888b1abe3e77833a, type: 3}
+    arm: {fileID: 2800000, guid: fcf5c3c080fef0b4481902fa63c51562, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 6
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 31
+    slopeEnd: 90
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.5
+    strength: 2
+  - name: snow_02
+    albedo: {fileID: 2800000, guid: bd7d50337defc9f4dadbc8f8f3b1bc38, type: 3}
+    normal: {fileID: 2800000, guid: 584badd88c0bb1942bdc5e4ddcf88ebb, type: 3}
+    arm: {fileID: 2800000, guid: 27c57d5b0747d5a478c4183ef371c228, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3.5
+    smoothness: 1.1
+    normalStrength: 1
+    heightStart: 0.68
+    heightEnd: 1
+    heightBlend: 0.05
+    slopeStart: 0
+    slopeEnd: 44
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.6
+    strength: 2.4
+  - name: mud_forest
+    albedo: {fileID: 2800000, guid: 0cebfa1d1c9560e4c9bcb80fc2865b25, type: 3}
+    normal: {fileID: 2800000, guid: c64316ec81ea55344906dbb4a9254522, type: 3}
+    arm: {fileID: 2800000, guid: 44da962286a78204fb0c29a01902da4e, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.4
+    smoothness: 0.55
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 1.2
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 2
+  roadLayer: 2
+  roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
+  roadTintStrength: 0.2
+  roadEdge: {x: 0.45, y: 0.8}
+  heightBlendDepth: 0.15
+  macroScale: 200
+  macroStrength: 0.16
+  wetBand: 1.2
+  wetness: 0.55
