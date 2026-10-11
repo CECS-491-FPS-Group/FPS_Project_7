@@ -48,8 +48,8 @@ MonoBehaviour:
     min: 0
     max: 0
   - param: 9
-    min: 0.5
-    max: 2.5
+    min: 0.3
+    max: 1.2
   - param: 10
     min: 0.7
     max: 0.8

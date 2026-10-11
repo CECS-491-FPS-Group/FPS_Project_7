@@ -60,6 +60,7 @@ public static class MapSceneSetup
         ConfigureSpawnPlacer(player, generator, terrainLayer, controller, report);
         ConfigureBoundary(generator, terrainLayer, report);
         ConfigureRoadsAndWater(generator, report);
+        ConfigureClimate(generator, report);
 
         Undo.RecordObject(generator, "Set Up Player");
         generator.viewer = player.transform;
@@ -277,6 +278,63 @@ public static class MapSceneSetup
         Undo.RecordObject(structures, "Set Up Player");
         structures.terrainGenerator = generator;
         EditorUtility.SetDirty(structures);
+    }
+
+    const string GrassMaterialPath = "Assets/Terrain Assets/Content/Generated/Materials/Grass.mat";
+
+    /// <summary>Climate companions: vegetation, sky and grading, and the match bootstrap that picks a fresh map each run.</summary>
+    static void ConfigureClimate(TerrainGenerator generator, StringBuilder report)
+    {
+        VegetationSpawner vegetation = generator.GetComponent<VegetationSpawner>();
+        if (vegetation == null)
+        {
+            vegetation = Undo.AddComponent<VegetationSpawner>(generator.gameObject);
+            report.AppendLine("Added VegetationSpawner to " + generator.name);
+        }
+        Undo.RecordObject(vegetation, "Set Up Player");
+        vegetation.terrainGenerator = generator;
+        if (vegetation.grassMaterial == null)
+        {
+            vegetation.grassMaterial = AssetDatabase.LoadAssetAtPath<Material>(GrassMaterialPath);
+        }
+        EditorUtility.SetDirty(vegetation);
+
+        ClimateAtmosphere atmosphere = generator.GetComponent<ClimateAtmosphere>();
+        if (atmosphere == null)
+        {
+            atmosphere = Undo.AddComponent<ClimateAtmosphere>(generator.gameObject);
+            report.AppendLine("Added ClimateAtmosphere to " + generator.name);
+        }
+        Undo.RecordObject(atmosphere, "Set Up Player");
+        atmosphere.terrainGenerator = generator;
+        EditorUtility.SetDirty(atmosphere);
+
+        ClimateCatalog catalog = ClimateCatalog.Load();
+        if (generator.climate == null && catalog != null)
+        {
+            generator.climate = catalog.Find("hillside");
+            report.AppendLine("TerrainGenerator.climate -> hillside");
+        }
+
+        MapMatchBootstrap bootstrap = generator.GetComponent<MapMatchBootstrap>();
+        if (bootstrap == null)
+        {
+            bootstrap = Undo.AddComponent<MapMatchBootstrap>(generator.gameObject);
+            report.AppendLine("Added MapMatchBootstrap: each play picks a fresh map (F5 new map, F6 next climate)");
+        }
+        Undo.RecordObject(bootstrap, "Set Up Player");
+        bootstrap.generator = generator;
+        generator.generateOnStart = false;
+        EditorUtility.SetDirty(bootstrap);
+    }
+
+    /// <summary>Batch entry point: applies the setup to MapTestScene and saves it.</summary>
+    public static void RunOnMapTestScene()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/MapTestScene.unity");
+        Run();
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+        EditorApplication.Exit(0);
     }
 
     /// <summary>The placeholder Viewer cube sits at the origin with a BoxCollider, which the terrain now generates around.</summary>

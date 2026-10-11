@@ -665,7 +665,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainSpawnPlacer
   terrainGenerator: {fileID: 1008436976}
   registerAsViewer: 1
-  probeHeight: 120
+  probeHeight: 165
   groundClearance: 0.05
   timeout: 30
   terrainMask:
@@ -817,6 +817,9 @@ GameObject:
   - component: {fileID: 1008436979}
   - component: {fileID: 1008436978}
   - component: {fileID: 1008436977}
+  - component: {fileID: 1008436983}
+  - component: {fileID: 1008436982}
+  - component: {fileID: 1008436981}
   m_Layer: 0
   m_Name: Map Generator
   m_TagString: Untagged
@@ -855,6 +858,7 @@ MonoBehaviour:
   meshSettings: {fileID: 11400000, guid: 8fd1bd3b38f9b0448a5ddd9401f1e324, type: 2}
   heightMapSettings: {fileID: 11400000, guid: 0a20e4726d0a5d44fb068ad1f9a2e953, type: 2}
   textureSettings: {fileID: 11400000, guid: d99a9d98dcb55cd47b348c6daba07834, type: 2}
+  climate: {fileID: 11400000, guid: a7976dd9f9673794b93969e4b5c62ab4, type: 2}
   colliderLODIndex: 0
   detailLevels:
   - lod: 0
@@ -865,7 +869,7 @@ MonoBehaviour:
   viewer: {fileID: 872973456}
   mapMaterial: {fileID: 2100000, guid: b0872f84cf3c7441d893168677410c73, type: 2}
   buildProfile: 0
-  generateOnStart: 1
+  generateOnStart: 0
 --- !u!114 &1008436977
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -896,6 +900,7 @@ MonoBehaviour:
   waterMaterial: {fileID: 2100000, guid: e159ef1eb117434b93bc689d6468b2b1, type: 2}
   margin: 400
   textureLength: 20
+  iceThickness: 0.5
   rebuildOnLayout: 1
 --- !u!114 &1008436979
 MonoBehaviour:
@@ -934,6 +939,63 @@ MonoBehaviour:
   boundaryLayer: 3
   rebuildOnGenerationComplete: 1
   drawGizmos: 1
+--- !u!114 &1008436981
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1008436972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b2481b529d06bd46bfd12d67a6c8c83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapMatchBootstrap
+  generator: {fileID: 1008436976}
+  climateId: 
+  generateOnStart: 1
+  options:
+    candidates: 24
+    evaluated: 8
+    caution: 0.5
+    minimumGoodProbability: 0.6
+    nearBest: 0.25
+    useLearnedRanges: 1
+  debugHotkeys: 1
+  showRecipe: 1
+--- !u!114 &1008436982
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1008436972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f35458ec5f12b31459576e4ae6ffe879, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ClimateAtmosphere
+  terrainGenerator: {fileID: 1008436976}
+  sun: {fileID: 0}
+  minimumFarClip: 1600
+  volumePriority: 50
+--- !u!114 &1008436983
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1008436972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7162d5af2e2324345ac6426895485b18, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationSpawner
+  terrainGenerator: {fileID: 1008436976}
+  grassMaterial: {fileID: 2100000, guid: 5feedf5afd11d3e4aac936ff45d8526d, type: 2}
+  drawInSceneView: 1
+  shadowDistance: 70
+  rebucketDistance: 1.5
 --- !u!1001 &1072619503
 PrefabInstance:
   m_ObjectHideFlags: 0

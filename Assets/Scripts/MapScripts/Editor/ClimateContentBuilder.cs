@@ -546,7 +546,7 @@ public static partial class ClimateContentBuilder
             arm = FirstTex(folder + id + "_arm.jpg", folder + id + "_arm.png"),
             tileSize = tile,
             // Ground reads matte at terrain scale; wet, snowy and icy layers raise this.
-            smoothness = 0.55f,
+            smoothness = 0.38f,
             normalStrength = 1f
         };
         if (layer.albedo == null)

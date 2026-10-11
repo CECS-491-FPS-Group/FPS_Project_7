@@ -361,9 +361,7 @@ public class TerrainGenerator : MonoBehaviour
         }
         else if (textureSettings != null)
         {
-            textureSettings.ApplyToMaterial(runtimeMaterial);
-            textureSettings.UpdateMeshHeights(runtimeMaterial, height.minHeight, height.maxHeight);
-            runtimeMaterial.SetFloat("_SeaLevel", WaterLevel);
+            textureSettings.ApplyGlobal(runtimeMaterial, height.minHeight, height.maxHeight, WaterLevel);
         }
     }
 

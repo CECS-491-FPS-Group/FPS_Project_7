@@ -121,21 +121,25 @@ public class TerrainSurfaceSet : ScriptableObject
         get { return layers == null ? 0 : Mathf.Min(layers.Length, MaxLayers); }
     }
 
-    /// <summary>Pushes textures and rules into the terrain material. Heights are in world metres for the current match.</summary>
-    public void ApplyToMaterial(Material material, float minHeight, float maxHeight, float seaLevel)
+    /// <summary>Pushes textures and rules to the terrain shader. Heights are in world metres for the current match.
+    /// Arrays and rules go in as global shader properties: they cannot be declared in the shader's Properties block, and values set on a
+    /// material for undeclared properties are dropped by Unity at runtime, which left play-mode terrain untextured. Only one terrain exists at a time.</summary>
+    public void ApplyToMaterial(Material material, float minHeight, float maxHeight, float seaLevel, bool global = true)
     {
         if (material == null)
         {
             return;
         }
+        target = material;
+        asGlobal = global;
 
         int count = LayerCount;
         Texture[] arrays = GetArrays();
         if (arrays != null)
         {
-            material.SetTexture(AlbedoArrayId, arrays[0]);
-            material.SetTexture(NormalArrayId, arrays[1]);
-            material.SetTexture(MaskArrayId, arrays[2]);
+            SetTexture(AlbedoArrayId, arrays[0]);
+            SetTexture(NormalArrayId, arrays[1]);
+            SetTexture(MaskArrayId, arrays[2]);
         }
 
         Vector4[] tint = new Vector4[MaxLayers];
@@ -155,24 +159,32 @@ public class TerrainSurfaceSet : ScriptableObject
             patches[i] = new Vector4(1f / Mathf.Max(1f, layer.patchScale), layer.patchCoverage, i * 37.17f, 0f);
         }
 
-        material.SetFloat(LayerCountId, count);
-        material.SetVectorArray(LayerTintId, tint);
-        material.SetVectorArray(LayerHeightId, height);
-        material.SetVectorArray(LayerSlopeId, slope);
-        material.SetVectorArray(LayerParamsId, parameters);
-        material.SetVectorArray(LayerPatchId, patches);
-        material.SetFloat(MinHeightId, minHeight);
-        material.SetFloat(MaxHeightId, Mathf.Max(minHeight + 0.01f, maxHeight));
-        material.SetFloat(SeaLevelId, seaLevel);
-        material.SetFloat(RoadLayerId, roadLayer >= 0 && roadLayer < count ? roadLayer : -1);
+        SetFloat(LayerCountId, count);
+        SetVectorArray(LayerTintId, tint);
+        SetVectorArray(LayerHeightId, height);
+        SetVectorArray(LayerSlopeId, slope);
+        SetVectorArray(LayerParamsId, parameters);
+        SetVectorArray(LayerPatchId, patches);
+        SetFloat(MinHeightId, minHeight);
+        SetFloat(MaxHeightId, Mathf.Max(minHeight + 0.01f, maxHeight));
+        SetFloat(SeaLevelId, seaLevel);
+        SetFloat(RoadLayerId, roadLayer >= 0 && roadLayer < count ? roadLayer : -1);
         Color road = roadTint.linear;
-        material.SetVector(RoadTintId, new Vector4(road.r, road.g, road.b, roadTintStrength));
+        SetVector(RoadTintId, new Vector4(road.r, road.g, road.b, roadTintStrength));
         material.SetFloat("_RoadEdgeStart", roadEdge.x);
         material.SetFloat("_RoadEdgeEnd", Mathf.Max(roadEdge.x + 0.01f, roadEdge.y));
-        material.SetFloat(HeightBlendDepthId, heightBlendDepth);
-        material.SetVector(MacroId, new Vector4(1f / Mathf.Max(1f, macroScale), macroStrength, 0f, 0f));
-        material.SetVector(WetId, new Vector4(wetBand, wetness, 0f, 0f));
+        SetFloat(HeightBlendDepthId, heightBlendDepth);
+        SetVector(MacroId, new Vector4(1f / Mathf.Max(1f, macroScale), macroStrength, 0f, 0f));
+        SetVector(WetId, new Vector4(wetBand, wetness, 0f, 0f));
     }
+
+    Material target;
+    bool asGlobal;
+
+    void SetTexture(int id, Texture value) { if (asGlobal) Shader.SetGlobalTexture(id, value); else target.SetTexture(id, value); }
+    void SetFloat(int id, float value) { if (asGlobal) Shader.SetGlobalFloat(id, value); else target.SetFloat(id, value); }
+    void SetVector(int id, Vector4 value) { if (asGlobal) Shader.SetGlobalVector(id, value); else target.SetVector(id, value); }
+    void SetVectorArray(int id, Vector4[] value) { if (asGlobal) Shader.SetGlobalVectorArray(id, value); else target.SetVectorArray(id, value); }
 
     /// <summary>Albedo-height and normal arrays, built once per set and reused across matches.</summary>
     public Texture[] GetArrays()
