@@ -38,7 +38,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: f993c84998b84b14caaf17987ea01d6d, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
     tileSize: 5
-    smoothness: 0.55
+    smoothness: 0.38
     normalStrength: 1
     heightStart: 0
     heightEnd: 0.22
@@ -57,7 +57,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: 4928b65c627f78448a6328339bdaaebb, type: 3}
     tint: {r: 1.05, g: 0.95, b: 0.85, a: 1}
     tileSize: 3.5
-    smoothness: 0.55
+    smoothness: 0.38
     normalStrength: 1
     heightStart: 0
     heightEnd: 1

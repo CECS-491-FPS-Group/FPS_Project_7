@@ -242,7 +242,7 @@ public static partial class ClimateContentBuilder
             Range(c, MapParam.WarpStrength, 35f, 80f);
             Range(c, MapParam.TerraceSteps, 0f, 0f);
             Range(c, MapParam.TerraceStrength, 0f, 0f);
-            Range(c, MapParam.SeaLevel, 4f, 12f);
+            Range(c, MapParam.SeaLevel, 2f, 7f);
             Range(c, MapParam.FalloffStart, 0.5f, 0.65f);
             Range(c, MapParam.PoiCount, 5f, 7f);
             Range(c, MapParam.ExtraRoadLinks, 0f, 2f);
@@ -634,8 +634,8 @@ public static partial class ClimateContentBuilder
             Range(c, MapParam.WarpStrength, 10f, 40f);
             Range(c, MapParam.TerraceSteps, 0f, 0f);
             Range(c, MapParam.TerraceStrength, 0f, 0f);
-            Range(c, MapParam.SeaLevel, 9f, 14f);
-            Range(c, MapParam.FalloffStart, 0.35f, 0.5f);
+            Range(c, MapParam.SeaLevel, 6f, 10f);
+            Range(c, MapParam.FalloffStart, 0.45f, 0.6f);
             Range(c, MapParam.PoiCount, 5f, 7f);
             Range(c, MapParam.ExtraRoadLinks, 1f, 2f);
             Range(c, MapParam.RoadCurveJitter, 0.15f, 0.25f);
@@ -708,13 +708,13 @@ public static partial class ClimateContentBuilder
             Range(c, MapParam.Octaves, 5f, 5f);
             Range(c, MapParam.Persistence, 0.45f, 0.55f);
             Range(c, MapParam.Lacunarity, 2.2f, 2.8f);
-            Range(c, MapParam.HeightMultiplier, 18f, 30f);
+            Range(c, MapParam.HeightMultiplier, 22f, 34f);
             Range(c, MapParam.Ridgedness, 0f, 0f);
             Range(c, MapParam.WarpStrength, 20f, 50f);
             Range(c, MapParam.TerraceSteps, 0f, 0f);
             Range(c, MapParam.TerraceStrength, 0f, 0f);
-            Range(c, MapParam.SeaLevel, 3.5f, 6f);
-            Range(c, MapParam.FalloffStart, 0.55f, 0.7f);
+            Range(c, MapParam.SeaLevel, 1.5f, 3.2f);
+            Range(c, MapParam.FalloffStart, 0.6f, 0.72f);
             Range(c, MapParam.PoiCount, 6f, 8f);
             Range(c, MapParam.ExtraRoadLinks, 1f, 3f);
             Range(c, MapParam.RoadCurveJitter, 0.15f, 0.25f);
@@ -793,7 +793,7 @@ public static partial class ClimateContentBuilder
             Range(c, MapParam.WarpStrength, 0f, 20f);
             Range(c, MapParam.TerraceSteps, 0f, 0f);
             Range(c, MapParam.TerraceStrength, 0f, 0f);
-            Range(c, MapParam.SeaLevel, 0.5f, 2.5f);
+            Range(c, MapParam.SeaLevel, 0.3f, 1.2f);
             Range(c, MapParam.FalloffStart, 0.7f, 0.8f);
             Range(c, MapParam.PoiCount, 14f, 22f);
             Range(c, MapParam.ExtraRoadLinks, 0f, 0f);

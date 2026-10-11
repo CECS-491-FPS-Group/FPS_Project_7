@@ -12,7 +12,14 @@ public class TextureData : UpdatableData {
 
 	public void ApplyToMaterial(Material material) {
 		TerrainSurfaceSet set = BuildRuntimeSet ();
-		set.ApplyToMaterial (material, savedMinHeight, savedMaxHeight, -1000f);
+		// The editor preview writes to its own material; the generator's runtime terrain uses ApplyGlobal.
+		set.ApplyToMaterial (material, savedMinHeight, savedMaxHeight, -1000f, false);
+	}
+
+	public void ApplyGlobal(Material material, float minHeight, float maxHeight, float seaLevel) {
+		savedMinHeight = minHeight;
+		savedMaxHeight = maxHeight;
+		BuildRuntimeSet ().ApplyToMaterial (material, minHeight, maxHeight, seaLevel, true);
 	}
 
 	public void UpdateMeshHeights(Material material, float minHeight, float maxHeight) {

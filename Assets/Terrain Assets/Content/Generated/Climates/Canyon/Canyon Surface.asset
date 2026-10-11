@@ -19,7 +19,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: 199b6269419da564d8c8556f1089fc6e, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
     tileSize: 4
-    smoothness: 0.55
+    smoothness: 0.38
     normalStrength: 1
     heightStart: 0
     heightEnd: 1
@@ -38,7 +38,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: 8d6dff8df6bc04c48959bf84a301969f, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
     tileSize: 2.8
-    smoothness: 0.55
+    smoothness: 0.38
     normalStrength: 1
     heightStart: 0
     heightEnd: 1
@@ -57,7 +57,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: f993c84998b84b14caaf17987ea01d6d, type: 3}
     tint: {r: 1, g: 0.85, b: 0.75, a: 1}
     tileSize: 5
-    smoothness: 0.55
+    smoothness: 0.38
     normalStrength: 1
     heightStart: 0
     heightEnd: 1
@@ -76,7 +76,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: 4928b65c627f78448a6328339bdaaebb, type: 3}
     tint: {r: 1.05, g: 0.82, b: 0.7, a: 1}
     tileSize: 3.5
-    smoothness: 0.55
+    smoothness: 0.38
     normalStrength: 1
     heightStart: 0
     heightEnd: 1
@@ -95,7 +95,7 @@ MonoBehaviour:
     arm: {fileID: 2800000, guid: 45630a874bac76b42be79ccdc6782036, type: 3}
     tint: {r: 1, g: 1, b: 1, a: 1}
     tileSize: 7
-    smoothness: 0.55
+    smoothness: 0.38
     normalStrength: 1
     heightStart: 0
     heightEnd: 1
