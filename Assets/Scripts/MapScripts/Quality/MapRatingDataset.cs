@@ -44,6 +44,15 @@ public sealed class MapRatingRecord
     /// <summary>1 good, -1 bad, 0 not given.</summary>
     public int good;
     public ParamRating[] parameterRatings = new ParamRating[0];
+    /// <summary>Five-point scores per parameter (-2 much too low to +2 much too high). Unrated parameters are simply absent.</summary>
+    public ParamScore[] parameterScores = new ParamScore[0];
+    /// <summary>What the model expected each parameter's score to be before the rater answered, in MapParam order
+    /// (ParameterFeedback.NoPrediction when it had no guess). Comparing these with the answers measures how well the model guesses.</summary>
+    public float[] predictedScores = new float[0];
+    /// <summary>The model's 1 to 10 guess of the overall score before the rater answered, or 0 when it had none.</summary>
+    public float predictedOverall;
+    /// <summary>Seconds the rater spent on the map, to spot rushed ratings.</summary>
+    public float secondsSpent;
     public string notes;
 
     public MapRecipe Recipe
@@ -53,7 +62,7 @@ public sealed class MapRatingRecord
 
     public bool HasLabel
     {
-        get { return overall > 0f || good != 0; }
+        get { return overall > 0f || good != 0 || parameterScores != null && parameterScores.Length > 0; }
     }
 }
 
@@ -63,6 +72,13 @@ public static class MapRatingDataset
     public const string Folder = "Assets/Terrain Assets/Rating/";
     const string Prefix = "ratings_";
 
+    /// <summary>Where ratings are written: the project folder in the editor (so they are committed and shared), and the player's data
+    /// folder in a build, where Assets does not exist. Build ratings are copied into the project with Tools > Map > Quality > Import Build Ratings.</summary>
+    public static string ActiveFolder
+    {
+        get { return Application.isEditor ? Folder : Path.Combine(Application.persistentDataPath, "Rating").Replace('\\', '/') + "/"; }
+    }
+
     public static string FileFor(string rater)
     {
         string safe = string.IsNullOrEmpty(rater) ? "unknown" : rater.Trim().ToLowerInvariant();
@@ -70,7 +86,7 @@ public static class MapRatingDataset
         {
             safe = safe.Replace(c, '_');
         }
-        return Folder + Prefix + safe.Replace(' ', '_') + ".jsonl";
+        return ActiveFolder + Prefix + safe.Replace(' ', '_') + ".jsonl";
     }
 
     public static void Append(MapRatingRecord record)
@@ -82,13 +98,19 @@ public static class MapRatingDataset
 
     public static List<MapRatingRecord> LoadAll()
     {
+        return LoadAll(ActiveFolder);
+    }
+
+    /// <summary>Every record in one folder's rating files.</summary>
+    public static List<MapRatingRecord> LoadAll(string folder)
+    {
         List<MapRatingRecord> records = new List<MapRatingRecord>();
-        if (!Directory.Exists(Folder))
+        if (!Directory.Exists(folder))
         {
             return records;
         }
 
-        foreach (string file in Directory.GetFiles(Folder, Prefix + "*.jsonl"))
+        foreach (string file in Directory.GetFiles(folder, Prefix + "*.jsonl"))
         {
             foreach (string line in File.ReadAllLines(file))
             {

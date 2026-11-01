@@ -82,6 +82,7 @@ public static class MapQualityTrainer
         {
             report.AppendLine("Too few labels to train (need at least 20). The game keeps using the rule score.");
             model.ranges = LearnRanges(records, catalog, report).ToArray();
+            TrainPolicy(records, catalog, Path.Combine(Path.GetDirectoryName(modelPath), "MapPolicy.json"), report);
             Save(model, modelPath, report, reportPath);
             return report.ToString();
         }
@@ -92,15 +93,50 @@ public static class MapQualityTrainer
         model.scoreMean = rows.Average(r => r.Record.overall);
         model.scoreStd = Mathf.Max(0.5f, StdDev(rows.Select(r => r.Record.overall).ToArray()));
 
-        // Cross-validated predictions, grouped so the same map never sits in train and test.
-        float[] crossValidated = CrossValidate(rows, x, y, false, 5);
-        model.scoreSpearman = Spearman(crossValidated, y);
+        // Cross-validated predictions, grouped so the same map never sits in train and test. Three score models compete: the random
+        // forest, a Gaussian process (better with few labels) and their average; the best cross-validated one is used in the game.
+        float[] outOfBag;
+        model.score = RandomForest.Train(x, y, false, RandomForest.Options.Regression(x[0].Length), out outOfBag);
+        float[] relevance = Relevance(model.score.FeatureImportance());
+        float[] forestCv = CrossValidate(rows, x, y, false, 5);
+        float[] gpCv = CrossValidateGp(rows, x, y, relevance, 5);
+        float[] ensembleCv = forestCv.Select((v, i) => 0.5f * (v + gpCv[i])).ToArray();
+        model.forestSpearman = Spearman(forestCv, y);
+        model.gpSpearman = Spearman(gpCv, y);
+        model.ensembleSpearman = Spearman(ensembleCv, y);
         model.rulesSpearman = Spearman(rules, y);
-        report.AppendLine("## Score model (random forest regression on rater-normalised scores)");
+        model.gp = GaussianProcess.Train(x, y, relevance);
+
+        float[] crossValidated = forestCv;
+        model.scoreSource = "forest";
+        model.scoreSpearman = model.forestSpearman;
+        if (model.gpSpearman > model.scoreSpearman)
+        {
+            crossValidated = gpCv;
+            model.scoreSource = "gp";
+            model.scoreSpearman = model.gpSpearman;
+        }
+        if (model.ensembleSpearman > model.scoreSpearman)
+        {
+            crossValidated = ensembleCv;
+            model.scoreSource = "ensemble";
+            model.scoreSpearman = model.ensembleSpearman;
+        }
+
+        report.AppendLine("## Score model (rater-normalised scores)");
+        report.AppendLine();
+        report.AppendLine("| Score model | Spearman (5-fold, grouped by map) |");
+        report.AppendLine("|---|---|");
+        report.AppendLine("| Random forest | " + model.forestSpearman.ToString("0.000") + " |");
+        report.AppendLine("| Gaussian process (length " + model.gp.lengthScale.ToString("0.00") + ", noise share " +
+            (model.gp.noiseVariance / Mathf.Max(1e-4f, model.gp.noiseVariance + model.gp.signalVariance)).ToString("0.00") + ") | " + model.gpSpearman.ToString("0.000") + " |");
+        report.AppendLine("| Average of both | " + model.ensembleSpearman.ToString("0.000") + " |");
+        report.AppendLine("| Hand-written rules | " + model.rulesSpearman.ToString("0.000") + " |");
+        report.AppendLine();
+        report.AppendLine("Used in game: " + model.scoreSource + ".");
         report.AppendLine();
         report.AppendLine("| Measure | Model | Rules |");
         report.AppendLine("|---|---|---|");
-        report.AppendLine("| Spearman (5-fold, grouped by map) | " + model.scoreSpearman.ToString("0.000") + " | " + model.rulesSpearman.ToString("0.000") + " |");
         BestOfN(rows, crossValidated, rules, y, report);
         report.AppendLine();
 
@@ -123,9 +159,6 @@ public static class MapQualityTrainer
             report.AppendLine("Good/bad classifier skipped: needs at least 8 good and 8 bad flags (have " + goods + " and " + bads + ").");
         }
         report.AppendLine();
-
-        float[] outOfBag;
-        model.score = RandomForest.Train(x, y, false, RandomForest.Options.Regression(x[0].Length), out outOfBag);
 
         float[][] px = rows.Select(r => r.ParameterFeatures).ToArray();
         float[] prescreenCv = CrossValidate(rows, px, y, false, 5, true);
@@ -168,6 +201,7 @@ public static class MapQualityTrainer
         report.AppendLine();
 
         model.ranges = LearnRanges(records, catalog, report).ToArray();
+        TrainPolicy(records, catalog, Path.Combine(Path.GetDirectoryName(modelPath), "MapPolicy.json"), report);
         Save(model, modelPath, report, reportPath);
         return report.ToString();
     }
@@ -360,6 +394,133 @@ public static class MapQualityTrainer
         }
         report.AppendLine();
         return ranges;
+    }
+
+    /// <summary>Relevance weight per input for the Gaussian process: the forest's importance, rescaled so an average input weighs 1.</summary>
+    static float[] Relevance(float[] importance)
+    {
+        float[] weights = new float[importance.Length];
+        for (int i = 0; i < importance.Length; i++)
+        {
+            weights[i] = Mathf.Clamp(importance[i] * importance.Length, 0.05f, 4f);
+        }
+        return weights;
+    }
+
+    static float[] CrossValidateGp(List<Row> rows, float[][] x, float[] y, float[] relevance, int folds)
+    {
+        List<string> groups = rows.Select(r => r.Group).Distinct().ToList();
+        System.Random random = new System.Random(17);
+        Dictionary<string, int> fold = groups.OrderBy(g => random.Next()).Select((g, i) => new { g, i }).ToDictionary(p => p.g, p => p.i % folds);
+        float[] predictions = new float[rows.Count];
+
+        for (int f = 0; f < folds; f++)
+        {
+            List<int> train = new List<int>();
+            List<int> test = new List<int>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                (fold[rows[i].Group] == f ? test : train).Add(i);
+            }
+            if (train.Count < 5 || test.Count == 0)
+            {
+                continue;
+            }
+            GaussianProcess gp = GaussianProcess.Train(train.Select(i => x[i]).ToArray(), train.Select(i => y[i]).ToArray(), relevance, 100 + f);
+            foreach (int i in test)
+            {
+                float mean, std;
+                gp.Predict(x[i], out mean, out std);
+                predictions[i] = mean;
+            }
+        }
+        return predictions;
+    }
+
+    /// <summary>Builds the sampling policy from every rating, saves it, and reports what it learned and how well it guesses.</summary>
+    public static MapPolicy TrainPolicy(List<MapRatingRecord> records, ClimateCatalog catalog, string policyPath, StringBuilder report)
+    {
+        GuessReplay(records, catalog, report);
+
+        MapPolicy policy = MapPolicy.Build(records, catalog);
+        report.AppendLine("## Parameter ideals learned from per-parameter scores");
+        report.AppendLine();
+        string learned = policy.Describe(catalog);
+        report.AppendLine(string.IsNullOrEmpty(learned) ? "No parameter has three or more scores in one climate yet." : learned);
+        report.AppendLine("Rating sessions draw new maps with Thompson sampling from these beliefs; matches draw near the ideals.");
+        report.AppendLine();
+
+        Directory.CreateDirectory(Path.GetDirectoryName(policyPath));
+        File.WriteAllText(policyPath, JsonUtility.ToJson(policy));
+        MapPolicy.Reload();
+        return policy;
+    }
+
+    /// <summary>Replays the ratings in the order they were made. Before each rating is folded in, the policy guesses every parameter
+    /// score the rater gave, using only earlier ratings. This is the honest measure of how well the model guesses what raters think,
+    /// and the trend from the first half to the second half shows it learning.</summary>
+    public static void GuessReplay(List<MapRatingRecord> records, ClimateCatalog catalog, StringBuilder report)
+    {
+        List<MapRatingRecord> ordered = records.OrderBy(r => r.timestampUtc ?? "").ToList();
+        MapPolicy policy = new MapPolicy();
+        int[] guessed = new int[2], sameDirection = new int[2], offTarget = new int[2];
+        double[] error = new double[2], baselineError = new double[2];
+
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            MapRatingRecord record = ordered[i];
+            ClimateProfile climate = catalog.Find(record.climateId);
+            if (climate == null || record.parameters == null)
+            {
+                continue;
+            }
+            int half = i < ordered.Count / 2 ? 0 : 1;
+            float[] predicted = policy.PredictScores(climate, record.parameters);
+            foreach (ParamScore actual in ParameterFeedback.FromRecord(record))
+            {
+                float guess = predicted[(int)actual.param];
+                if (guess == ParameterFeedback.NoPrediction)
+                {
+                    continue;
+                }
+                guessed[half]++;
+                error[half] += Mathf.Abs(guess - actual.score);
+                baselineError[half] += Mathf.Abs(actual.score);
+                if (actual.score != 0)
+                {
+                    offTarget[half]++;
+                    if (Mathf.Sign(guess) == Mathf.Sign(actual.score) && Mathf.Abs(guess) >= 0.25f)
+                    {
+                        sameDirection[half]++;
+                    }
+                }
+            }
+            policy.Observe(record, climate);
+        }
+
+        report.AppendLine("## How well the model guesses per-parameter scores");
+        report.AppendLine();
+        if (guessed[0] + guessed[1] == 0)
+        {
+            report.AppendLine("No per-parameter scores yet. Rate maps in a rating session to start.");
+            report.AppendLine();
+            return;
+        }
+        report.AppendLine("Each score is guessed from earlier ratings only, before the rater's answer is seen.");
+        report.AppendLine();
+        report.AppendLine("| Ratings | Scores guessed | Mean error (model) | Mean error (always guess \"just right\") | Direction right when off target |");
+        report.AppendLine("|---|---|---|---|---|");
+        string[] labels = { "First half", "Second half" };
+        for (int h = 0; h < 2; h++)
+        {
+            if (guessed[h] == 0)
+            {
+                continue;
+            }
+            report.AppendLine("| " + labels[h] + " | " + guessed[h] + " | " + (error[h] / guessed[h]).ToString("0.00") + " | " +
+                (baselineError[h] / guessed[h]).ToString("0.00") + " | " + (offTarget[h] > 0 ? (sameDirection[h] * 100f / offTarget[h]).ToString("0") + "%" : "-") + " |");
+        }
+        report.AppendLine();
     }
 
     static void Save(MapQualityModel model, string modelPath, StringBuilder report, string reportPath)
