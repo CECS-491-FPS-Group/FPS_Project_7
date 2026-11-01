@@ -41,12 +41,19 @@ public sealed class MapQualityModel
     public RandomForest score = new RandomForest();
     public RandomForest goodness = new RandomForest();
     public RandomForest prescreen = new RandomForest();
+    /// <summary>Gaussian-process score model, better than the forest with few ratings and with calibrated uncertainty.</summary>
+    public GaussianProcess gp = new GaussianProcess();
+    /// <summary>Which score model predictions come from: "forest", "gp" or "ensemble" (the average), whichever cross-validated best.</summary>
+    public string scoreSource = "forest";
 
     /// <summary>Mean and spread of debiased scores, to turn predictions back into the 1 to 10 scale.</summary>
     public float scoreMean = 5.5f;
     public float scoreStd = 2f;
 
     public float scoreSpearman;
+    public float forestSpearman;
+    public float gpSpearman;
+    public float ensembleSpearman;
     public float rulesSpearman;
     public float prescreenSpearman;
     public float goodAuc;
@@ -116,7 +123,31 @@ public sealed class MapQualityModel
     public void PredictScore(string climateId, ClimateProfile climate, float[] parameters, float[] metrics, float ruleScore, out float mean, out float std)
     {
         float[] row = MapFeatures.Build(climateIds, climateId, climate, parameters, metrics, ruleScore, false);
-        score.Predict(row, out mean, out std);
+        PredictRow(row, out mean, out std);
+    }
+
+    /// <summary>Score prediction for a feature row already built with MapFeatures, from the model the trainer selected.</summary>
+    public void PredictRow(float[] row, out float mean, out float std)
+    {
+        bool gpReady = gp != null && gp.IsTrained;
+        if (scoreSource == "gp" && gpReady)
+        {
+            gp.Predict(row, out mean, out std);
+            return;
+        }
+
+        float forestMean, forestStd;
+        score.Predict(row, out forestMean, out forestStd);
+        if (scoreSource == "ensemble" && gpReady)
+        {
+            float gpMean, gpStd;
+            gp.Predict(row, out gpMean, out gpStd);
+            mean = 0.5f * (forestMean + gpMean);
+            std = Mathf.Sqrt(0.5f * (forestStd * forestStd + gpStd * gpStd));
+            return;
+        }
+        mean = forestMean;
+        std = forestStd;
     }
 
     public float PredictGood(string climateId, ClimateProfile climate, float[] parameters, float[] metrics, float ruleScore)

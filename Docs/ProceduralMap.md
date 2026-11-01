@@ -47,6 +47,26 @@ Until a climate has enough ratings, map selection uses the hand-written rules in
 
 `Tools > Map > Quality > Run Pipeline Self-Test` checks the whole pipeline with synthetic ratings. It never touches the shipped model and writes to `Logs/MapQualitySelfTest/`.
 
+## Rating session (the learning loop)
+
+The rating session is the runtime version of the rating form. It works in play mode and in builds, so anyone on the team can rate maps without opening the inspector. The scripts are ready; the scene is still to be made:
+
+1. Copy `MapTestScene` (or start from one with a `TerrainGenerator` and its companions).
+2. On the generator object, add `MapRatingSession` and `MapRatingPanel`. Turn off `generateOnStart` on the generator and remove or disable `MapMatchBootstrap`.
+3. Put `FlyCamera` on the main camera and drop the player.
+
+In play mode, the panel asks for your name, then shows one map at a time:
+
+- **Overall** score from 1 to 10, plus Good or Bad.
+- **Each parameter** from `--` (much too low) through `OK` (just right) to `++` (much too high). Skip any you have no opinion on. Parameters the climate keeps fixed are hidden.
+- **Submit** (Enter) saves the rating, updates the learning policy at once, and builds the next map from the updated policy. **Skip** (N), **Undo last**, **Overview** (1) and **Ground spot** (2) are on the panel; Tab hides it.
+
+The model's guesses are hidden while you rate so they cannot sway you; tick "Show model guesses" to see them. Before each rating is saved, the session stores what the model expected for every parameter, so the training report can show how well it guesses.
+
+Ratings made in a build are saved in the player's data folder instead of the project. Bring them in with `Tools > Map > Quality > Import Build Ratings`.
+
+`Tools > Map > Quality > Run Learning Loop Self-Test` simulates raters with hidden preferences and compares the learning policy with uniform sampling; it writes `Logs/MapQualitySelfTest/PolicySelfTest.md`.
+
 ## Vegetation settings
 
 Vegetation is placed deterministically from the recipe, so trees, bushes and rocks (which have colliders and block movement and bullets) are identical for every player. Only grass, which is visual only, depends on graphics settings.
@@ -72,6 +92,8 @@ A settings menu can call `VegetationQuality.ApplyPreset(QualitySettings.GetQuali
 | `-executeMethod MapPlayModeCheck.Run` | Headless play-mode test of `MapTestScene`. Run without `-quit`. Exits 0 when the map builds and the player stands on the ground. |
 | `-executeMethod MapQualitySelfTest.RunFromCommandLine` | Command-line version of the pipeline self-test. |
 | `-executeMethod MapQualityTrainer.TrainFromCommandLine` | Command-line training. |
+| `-executeMethod MapPolicySelfTest.RunFromCommandLine` | Command-line version of the learning loop self-test. |
+| `-executeMethod MapRatingSessionSmokeTest.Run` | Headless play-mode test of the rating session: rates two maps, checks the dataset and policy, undoes. Run without `-quit`. |
 
 ## Adding a climate
 

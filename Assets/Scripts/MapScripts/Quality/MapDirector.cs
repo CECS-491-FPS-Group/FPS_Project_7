@@ -87,6 +87,13 @@ public static class MapDirector
 
     public static MapParameters SampleParameters(ClimateProfile climate, int seed, MapQualityModel model, bool useLearnedRanges)
     {
+        // Once raters have shaped the policy for this climate, matches draw near the values they liked.
+        MapPolicy policy = useLearnedRanges ? MapPolicy.Load() : null;
+        if (policy != null && policy.HasDataFor(climate.id))
+        {
+            return policy.Sample(climate, seed, PolicyMode.Exploit);
+        }
+
         DeterministicRandom rng = new DeterministicRandom(DeterministicRandom.Hash((uint)seed, 0x50415241u, 0u, 0u));
         MapParameters parameters = new MapParameters();
         for (int i = 0; i < MapParamInfo.Count; i++)
