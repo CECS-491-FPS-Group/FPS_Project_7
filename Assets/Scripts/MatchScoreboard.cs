@@ -13,6 +13,7 @@ public sealed class MatchScoreboard : MonoBehaviour
     public static MatchScoreboard Instance { get; private set; }
     public struct Row
     {
+        // Legacy field name: stable scoreboard player number, not a live connection ID.
         public int ClientId;
         public string Name;
         public int Kills;
@@ -86,14 +87,36 @@ public sealed class MatchScoreboard : MonoBehaviour
         _tokensByConnection[connection] = playerToken;
         if (!_scores.TryGetValue(playerToken, out Row row))
         {
-            row = new Row();
+            // Keep this number for the entire match, even across host migration.
+            row = new Row { ClientId = AllocatePlayerNumber(connection.ClientId) };
         }
 
-        row.ClientId = connection.ClientId;
         row.Name = connection.IsLocalClient
-            ? $"<Host> Player {connection.ClientId}"
-            : $"Player {connection.ClientId}";
+            ? $"<Host> Player {row.ClientId}"
+            : $"Player {row.ClientId}";
         _scores[playerToken] = row;
+    }
+
+    private int AllocatePlayerNumber(int preferred)
+    {
+        if (preferred >= 0 && !PlayerNumberInUse(preferred))
+            return preferred;
+
+        int number = 0;
+        while (PlayerNumberInUse(number)) number++;
+        return number;
+    }
+
+    private bool PlayerNumberInUse(int number)
+    {
+        foreach (Row row in _scores.Values)
+            if (row.ClientId == number) return true;
+        return false;
+    }
+
+    private static string DisconnectedName(int number)
+    {
+        return $"Player {number} (Disconnected)";
     }
 
     private void OnServerIdentityRegistered(
@@ -107,8 +130,21 @@ public sealed class MatchScoreboard : MonoBehaviour
 
     private void OnConnectionState(NetworkConnection connection, RemoteConnectionStateArgs args)
     {
-        if (args.ConnectionState == RemoteConnectionState.Stopped)
-            _tokensByConnection.Remove(connection);
+        if (args.ConnectionState != RemoteConnectionState.Stopped || connection == null)
+            return;
+
+        if (!_tokensByConnection.TryGetValue(connection, out string token)) return;
+        _tokensByConnection.Remove(connection);
+        // A replacement connection may already own the same persistent identity.
+        foreach (var pair in _tokensByConnection)
+            if (pair.Value == token && pair.Key.IsActive) return;
+
+        if (_scores.TryGetValue(token, out Row row))
+        {
+            row.Name = DisconnectedName(row.ClientId);
+            _scores[token] = row;
+            Publish();
+        }
     }
 
     // Called only from Health's first positive-to-zero server transition, never an RPC.
@@ -163,15 +199,34 @@ public sealed class MatchScoreboard : MonoBehaviour
     {
         if (!_listening || !_manager.IsServerStarted || rows == null) return;
         _scores.Clear();
+        _tokensByConnection.Clear();
+
+        // Preserve all valid, unique player numbers first. Older checkpoints may
+        // contain -1 or duplicated connection IDs; allocate those a free number.
+        var deferred = new List<MatchMigrationState.Score>();
         foreach (var item in rows)
         {
-            if (string.IsNullOrWhiteSpace(item.Token)) continue;
+            if (string.IsNullOrWhiteSpace(item.Token) || _scores.ContainsKey(item.Token)) continue;
             Row row = item.Row;
-            // Client IDs are allocated anew after migration. Keep the old name
-            // until the matching stable token reconnects.
-            row.ClientId = -1;
+            if (row.ClientId < 0 || PlayerNumberInUse(row.ClientId))
+            {
+                deferred.Add(item);
+                continue;
+            }
+            row.Name = DisconnectedName(row.ClientId);
             _scores[item.Token] = row;
         }
+        foreach (var item in deferred)
+        {
+            if (_scores.ContainsKey(item.Token)) continue;
+            Row row = item.Row;
+            row.ClientId = AllocatePlayerNumber(-1);
+            row.Name = DisconnectedName(row.ClientId);
+            _scores[item.Token] = row;
+        }
+
+        // Only currently authenticated identities may receive an active name or
+        // the host label. Reconnecting identities update the same existing row.
         foreach (NetworkConnection connection in _manager.ServerManager.Clients.Values) Register(connection);
         Publish();
     }
