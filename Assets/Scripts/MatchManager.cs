@@ -1,4 +1,5 @@
 using UnityEngine;
+using TMPro;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
 using StarterAssets;
@@ -14,6 +15,12 @@ public class MatchManager : NetworkBehaviour
 
     [Header("XP Settings")]
     [SerializeField] private int xpPerSoldierKill = 5;
+
+    [Header("Results UI")]
+    [SerializeField] private TMP_Text resultTitleText;
+    [SerializeField] private Color victoryColor = new Color(0.2f, 0.9f, 0.45f);
+    [SerializeField] private Color defeatColor = new Color(0.95f, 0.25f, 0.2f);
+    [SerializeField] private Color tieColor = Color.white;
 
     private readonly SyncVar<int> currentRound = new SyncVar<int>();
     private readonly SyncVar<int> secondsRemaining = new SyncVar<int>();
@@ -72,6 +79,7 @@ public class MatchManager : NetworkBehaviour
     private void Update()
     {
         ApplyFreezeStateOnThisClient();
+        UpdateResultTitle();
 
         if (!IsServerInitialized)
             return;
@@ -97,13 +105,38 @@ public class MatchManager : NetworkBehaviour
             EndCurrentRound();
     }
 
+    private void UpdateResultTitle()
+    {
+        if (resultTitleText == null)
+            return;
+
+        if (!matchFinished.Value)
+        {
+            resultTitleText.text = "";
+            return;
+        }
+
+        if (soldiersKilled.Value > playerDeaths.Value)
+        {
+            resultTitleText.text = "VICTORY";
+            resultTitleText.color = victoryColor;
+        }
+        else if (soldiersKilled.Value == playerDeaths.Value)
+        {
+            resultTitleText.text = "TIE";
+            resultTitleText.color = tieColor;
+        }
+        else
+        {
+            resultTitleText.text = "DEFEAT";
+            resultTitleText.color = defeatColor;
+        }
+    }
+
     private void UpdateDisplayedSeconds()
     {
         int newDisplayedSecond =
-            Mathf.Max(
-                0,
-                Mathf.CeilToInt(serverSecondsRemaining)
-            );
+            Mathf.Max(0, Mathf.CeilToInt(serverSecondsRemaining));
 
         if (newDisplayedSecond == lastDisplayedSecond)
             return;
@@ -117,10 +150,7 @@ public class MatchManager : NetworkBehaviour
         serverSecondsRemaining -= Time.deltaTime;
 
         int newDisplayedSecond =
-            Mathf.Max(
-                0,
-                Mathf.CeilToInt(serverSecondsRemaining)
-            );
+            Mathf.Max(0, Mathf.CeilToInt(serverSecondsRemaining));
 
         if (newDisplayedSecond != lastDisplayedSecond)
         {
@@ -147,16 +177,13 @@ public class MatchManager : NetworkBehaviour
         intermissionActive.Value = true;
 
         serverSecondsRemaining = intermissionLength;
-        secondsRemaining.Value =
-            Mathf.CeilToInt(serverSecondsRemaining);
-
+        secondsRemaining.Value = Mathf.CeilToInt(serverSecondsRemaining);
         lastDisplayedSecond = secondsRemaining.Value;
 
         SetAllCharactersFrozen(true);
 
         Debug.Log(
-            "Round " +
-            currentRound.Value +
+            "Round " + currentRound.Value +
             " ended. Intermission started."
         );
     }
@@ -170,19 +197,13 @@ public class MatchManager : NetworkBehaviour
         intermissionActive.Value = false;
 
         serverSecondsRemaining = roundLength;
-        secondsRemaining.Value =
-            Mathf.CeilToInt(serverSecondsRemaining);
-
+        secondsRemaining.Value = Mathf.CeilToInt(serverSecondsRemaining);
         lastDisplayedSecond = secondsRemaining.Value;
 
         SetAllCharactersFrozen(false);
         ApplyDifficultyToAllSoldiers();
 
-        Debug.Log(
-            "Round " +
-            currentRound.Value +
-            " started."
-        );
+        Debug.Log("Round " + currentRound.Value + " started.");
     }
 
     private void FinishMatch()
@@ -192,9 +213,7 @@ public class MatchManager : NetworkBehaviour
         matchFinished.Value = true;
 
         serverSecondsRemaining = postMatchLength;
-        secondsRemaining.Value =
-            Mathf.CeilToInt(serverSecondsRemaining);
-
+        secondsRemaining.Value = Mathf.CeilToInt(postMatchLength);
         lastDisplayedSecond = secondsRemaining.Value;
 
         SetAllCharactersFrozen(true);
@@ -221,9 +240,7 @@ public class MatchManager : NetworkBehaviour
         matchFinished.Value = false;
 
         serverSecondsRemaining = roundLength;
-        secondsRemaining.Value =
-            Mathf.CeilToInt(serverSecondsRemaining);
-
+        secondsRemaining.Value = Mathf.CeilToInt(roundLength);
         lastDisplayedSecond = secondsRemaining.Value;
 
         SetAllCharactersFrozen(false);
@@ -255,9 +272,7 @@ public class MatchManager : NetworkBehaviour
     private void SetAllCharactersFrozen(bool frozen)
     {
         Health[] healthObjects =
-            FindObjectsByType<Health>(
-                FindObjectsSortMode.None
-            );
+            FindObjectsByType<Health>(FindObjectsSortMode.None);
 
         foreach (Health health in healthObjects)
         {
@@ -269,9 +284,7 @@ public class MatchManager : NetworkBehaviour
     private void RespawnAllCharacters()
     {
         Health[] healthObjects =
-            FindObjectsByType<Health>(
-                FindObjectsSortMode.None
-            );
+            FindObjectsByType<Health>(FindObjectsSortMode.None);
 
         foreach (Health health in healthObjects)
         {
@@ -280,24 +293,16 @@ public class MatchManager : NetworkBehaviour
         }
     }
 
-    public void RegisterDeath(
-        GameObject victim,
-        GameObject killer
-    )
+    public void RegisterDeath(GameObject victim, GameObject killer)
     {
         if (!IsServerInitialized || victim == null)
             return;
 
-        BotAI victimBot =
-            victim.GetComponentInParent<BotAI>();
-
+        BotAI victimBot = victim.GetComponentInParent<BotAI>();
         BotAI killerBot = null;
 
         if (killer != null)
-        {
-            killerBot =
-                killer.GetComponentInParent<BotAI>();
-        }
+            killerBot = killer.GetComponentInParent<BotAI>();
 
         bool victimIsPlayer =
             victim.CompareTag("Player") ||
@@ -328,17 +333,11 @@ public class MatchManager : NetworkBehaviour
 
                     playerBoosts.ApplyBoost(randomBoost);
 
-                    Debug.Log(
-                        "Killstreak reward: " +
-                        randomBoost
-                    );
+                    Debug.Log("Killstreak reward: " + randomBoost);
                 }
             }
 
-            Debug.Log(
-                "Player score increased: " +
-                soldiersKilled.Value
-            );
+            Debug.Log("Player score increased: " + soldiersKilled.Value);
         }
 
         if (victimIsPlayer && killerBot != null)
@@ -346,28 +345,19 @@ public class MatchManager : NetworkBehaviour
             playerDeaths.Value++;
             killStreak.Value = 0;
 
-            Debug.Log(
-                "Bot score increased: " +
-                playerDeaths.Value
-            );
+            Debug.Log("Bot score increased: " + playerDeaths.Value);
         }
     }
 
     private void ApplyDifficultyToAllSoldiers()
     {
         BotAI[] soldiers =
-            FindObjectsByType<BotAI>(
-                FindObjectsSortMode.None
-            );
+            FindObjectsByType<BotAI>(FindObjectsSortMode.None);
 
         foreach (BotAI soldier in soldiers)
         {
             if (soldier != null)
-            {
-                soldier.ApplyRoundDifficulty(
-                    currentRound.Value
-                );
-            }
+                soldier.ApplyRoundDifficulty(currentRound.Value);
         }
     }
 }
