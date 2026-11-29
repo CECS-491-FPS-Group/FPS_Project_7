@@ -42,6 +42,8 @@ public sealed class MapPolicy
     const float EliteShare = 0.3f;
     /// <summary>Overall ratings needed in a climate before its elite set guides sampling.</summary>
     const int MinimumElite = 10;
+    /// <summary>Scores a parameter needs in a climate before matches (not rating sessions) follow what raters liked.</summary>
+    public const int MinimumRatingsToSteer = 8;
     /// <summary>Chance per parameter of an entirely random value while exploring, so no region is ever ruled out for good.</summary>
     const float ExploreFloor = 0.1f;
 
@@ -218,12 +220,14 @@ public sealed class MapPolicy
         elites = result.ToArray();
     }
 
-    /// <summary>True once any rating in the climate has shaped the policy.</summary>
-    public bool HasDataFor(string climateId)
+    /// <summary>True once the climate has enough ratings for the policy to steer real matches. A handful of ratings is enough to
+    /// guide rating sessions, but matches keep sampling the whole audited range until a parameter has been rated
+    /// <see cref="MinimumRatingsToSteer"/> times, so one person's early opinion cannot narrow every match.</summary>
+    public bool CanSteerMatches(string climateId)
     {
         foreach (ParameterBelief belief in beliefs)
         {
-            if (belief.ratings > 0 && string.Equals(belief.climateId, climateId, StringComparison.OrdinalIgnoreCase))
+            if (belief.ratings >= MinimumRatingsToSteer && string.Equals(belief.climateId, climateId, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -263,7 +267,7 @@ public sealed class MapPolicy
             {
                 t = rng.NextFloat();
             }
-            else if (belief != null && belief.ratings > 0)
+            else if (belief != null && belief.ratings >= (mode == PolicyMode.Exploit ? MinimumRatingsToSteer : 1))
             {
                 t = mode == PolicyMode.Explore
                     ? belief.SampleIdeal(ref rng) + Gaussian(ref rng) * ParameterBelief.Tolerance * 0.5f

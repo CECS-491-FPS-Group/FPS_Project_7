@@ -274,6 +274,8 @@ public class MapRatingStationEditor : Editor
         }
     }
 
+    public const string RatingSessionScenePath = "Assets/Scenes/MapRatingSessionScene.unity";
+
     static void MarkDirty(MapRatingStation station)
     {
         if (!Application.isPlaying)
@@ -305,5 +307,33 @@ public class MapRatingStationEditor : Editor
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), path);
         Selection.activeObject = station;
         Debug.Log("[MapRatingStation] Created " + path + ". Select 'Map Rating' and press Generate next map.");
+    }
+
+    /// <summary>Builds the scene for the runtime rating session. Press Play in it to rate maps. Also works headless:
+    /// Unity.exe -batchmode -projectPath . -executeMethod MapRatingStationEditor.CreateRatingSessionScene -quit</summary>
+    [MenuItem("Tools/Map/Quality/Create Rating Session Scene")]
+    public static void CreateRatingSessionScene()
+    {
+        if (File.Exists(RatingSessionScenePath) && !Application.isBatchMode &&
+            !EditorUtility.DisplayDialog("Rating Session Scene", RatingSessionScenePath + " exists. Replace it?", "Replace", "Cancel"))
+        {
+            return;
+        }
+
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        MapCaptureTool.Rig rig = MapCaptureTool.CreateRig();
+        rig.Root.name = "Map Rating Session";
+        rig.Camera.targetTexture = null;
+        FlyCamera fly = rig.Camera.gameObject.AddComponent<FlyCamera>();
+        fly.terrainGenerator = rig.Generator;
+        MapRatingSession session = rig.Generator.gameObject.AddComponent<MapRatingSession>();
+        session.generator = rig.Generator;
+        MapRatingPanel panel = rig.Generator.gameObject.AddComponent<MapRatingPanel>();
+        panel.session = session;
+        panel.viewCamera = rig.Camera;
+
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), RatingSessionScenePath);
+        Selection.activeObject = session;
+        Debug.Log("[MapRatingSession] Created " + RatingSessionScenePath + ". Press Play to rate maps.");
     }
 }

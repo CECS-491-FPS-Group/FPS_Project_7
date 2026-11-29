@@ -18,7 +18,7 @@ One overall score per map says the map was good or bad, but not why. A five-poin
 `MapPolicy` draws each parameter of a new map:
 
 - **Rating sessions** use Thompson sampling (Thompson 1933; Russo et al. 2018): draw a plausible ideal from the belief, then a value near it. Uncertain parameters get varied a lot and settled ones barely move, so exploration fades on its own as the beliefs sharpen. A 10% chance per parameter of a fully random value keeps every region reachable.
-- **Matches** draw near the posterior mean, with enough spread that maps keep varying.
+- **Matches** draw near the posterior mean, with enough spread that maps keep varying, but only for parameters rated at least 8 times in that climate. Below that, one rater's early opinion would narrow every match, so matches sample the whole audited range and the playability filter does the work.
 - **Parameters nobody has scored** follow the best-rated maps of the climate: the mean and spread of the top 30% by overall score, the cross-entropy method (Rubinstein and Kroese 2004).
 
 Rebuilding the policy from the whole dataset takes milliseconds and gives the same result in any order, so the rating session updates it after every submit and the next map already reflects the last answer.

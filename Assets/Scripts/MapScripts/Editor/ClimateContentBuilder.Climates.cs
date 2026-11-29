@@ -234,12 +234,12 @@ public static partial class ClimateContentBuilder
         {
             c.description = "Steep alpine relief: pine forests in the valleys, scree and cliffs above, snow on the peaks.";
             c.uiColour = Hex("#7c8c99");
-            Range(c, MapParam.NoiseScale, 150f, 220f);
+            Range(c, MapParam.NoiseScale, 164f, 220f);
             Range(c, MapParam.Octaves, 5f, 6f);
             Range(c, MapParam.Persistence, 0.42f, 0.5f);
             Range(c, MapParam.Lacunarity, 2.2f, 2.6f);
             Range(c, MapParam.HeightMultiplier, 80f, 115f);
-            Range(c, MapParam.Ridgedness, 0.3f, 0.55f);
+            Range(c, MapParam.Ridgedness, 0.3f, 0.5f);
             Range(c, MapParam.WarpStrength, 35f, 80f);
             Range(c, MapParam.TerraceSteps, 0f, 0f);
             Range(c, MapParam.TerraceStrength, 0f, 0f);
@@ -556,7 +556,7 @@ public static partial class ClimateContentBuilder
             Range(c, MapParam.Ridgedness, 0.1f, 0.3f);
             Range(c, MapParam.WarpStrength, 20f, 60f);
             Range(c, MapParam.TerraceSteps, 3f, 6f);
-            Range(c, MapParam.TerraceStrength, 0.6f, 0.95f);
+            Range(c, MapParam.TerraceStrength, 0.6f, 0.88f);
             Range(c, MapParam.SeaLevel, 0f, 0f);
             Range(c, MapParam.FalloffStart, 0.55f, 0.68f);
             Range(c, MapParam.PoiCount, 5f, 7f);

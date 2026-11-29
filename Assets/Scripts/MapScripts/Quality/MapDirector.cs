@@ -19,6 +19,8 @@ public sealed class MapDirectorOptions
     public float nearBest = 0.25f;
     [Tooltip("Sample inside the parameter ranges raters have flagged as acceptable.")]
     public bool useLearnedRanges = true;
+    [Tooltip("If no evaluated candidate passes the playability filter, up to this many plain samples are tried until one does.")]
+    public int rescueAttempts = 64;
 }
 
 /// <summary>What the director did, for logs and the rating tool.</summary>
@@ -87,9 +89,9 @@ public static class MapDirector
 
     public static MapParameters SampleParameters(ClimateProfile climate, int seed, MapQualityModel model, bool useLearnedRanges)
     {
-        // Once raters have shaped the policy for this climate, matches draw near the values they liked.
+        // Once raters have shaped the policy for this climate with enough ratings, matches draw near the values they liked.
         MapPolicy policy = useLearnedRanges ? MapPolicy.Load() : null;
-        if (policy != null && policy.HasDataFor(climate.id))
+        if (policy != null && policy.CanSteerMatches(climate.id))
         {
             return policy.Sample(climate, seed, PolicyMode.Exploit);
         }
@@ -193,6 +195,22 @@ public static class MapDirector
             passed.Add(selection);
         }
 
+        // A match never gets a map that failed the filter. If every candidate failed (the learned policy can steer into a bad corner),
+        // keep drawing plain samples from the climate's audited ranges, where almost every map passes, until one does.
+        for (int attempt = 0; passed.Count == 0 && attempt < Mathf.Max(0, options.rescueAttempts); attempt++)
+        {
+            int seed = random.Next(int.MinValue, int.MaxValue);
+            MapSelection rescue = Evaluate(climate, new MapRecipe(climate.id, seed, SampleParameters(climate, seed, null, false)), templates,
+                model, useModel, options);
+            evaluated++;
+            if (rescue.Source == "rejected")
+            {
+                rejected++;
+                continue;
+            }
+            passed.Add(rescue);
+        }
+
         MapSelection chosen = Pick(passed, useModel, options, random) ?? fallback;
         if (chosen == null)
         {
@@ -205,7 +223,8 @@ public static class MapDirector
         chosen.Rejected = rejected;
         if (passed.Count == 0)
         {
-            Debug.LogWarning("[MapDirector] No candidate in " + climate.id + " passed the playability filter; using the best by rules. Widen the climate's ranges if this repeats.");
+            Debug.LogError("[MapDirector] No map in " + climate.id + " passed the playability filter after " + evaluated +
+                " tries; using the best by rules. Run Tools > Map > Quality > Audit Parameter Ranges.");
         }
         return chosen;
     }

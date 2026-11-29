@@ -24,11 +24,32 @@ All textures, models and skies are CC0 (Poly Haven, ambientCG). They live in `As
 
 A `MapRecipe` is a climate id, a seed, the 19 parameter values and a generator version. It fully determines the map.
 
-1. The host calls `MapMatchBootstrap.ChooseRecipe(climateId)` (or `MapDirector.ChooseForMatch` directly). Pass an empty id for a random climate. `ClimateVote.Resolve` turns lobby votes into a climate, with "random" as a valid vote.
-2. The host sends the recipe to clients. It is a plain struct of a string, an int and a float array.
-3. Every machine calls `TerrainGenerator.Generate(recipe)`.
+`MapNetworkSync` (FishNet) does the networking. Put it on the `TerrainGenerator` object in a scene that has a `NetworkManager`:
 
-The lobby and matchmaking are **not wired yet**, by request. `MapMatchBootstrap` in `MapTestScene` stands in for them: it picks a map on start, F5 builds a new map in the same climate and F6 moves to the next climate.
+1. When the server starts, it asks the `MapDirector` for a fresh map in `climateId` ("random" or a climate id; `ClimateVote.Resolve` turns lobby votes into one). Every match gets a new seed and a map that passed the playability filter.
+2. The server builds the map and sends the recipe to every client. Players who join late, or whose scene loads after the recipe was sent, get it too: a client with no map keeps asking until it has one.
+3. Every machine builds the map and reports a fingerprint of what it built (heights, roads, points of interest, buildings, vegetation). The server compares each client's fingerprint with its own, logs an error on any difference, and raises `OnClientMapBuilt(connection, same)`. Spawn players once `IsClientOnSameMap(connection)` is true.
+4. Between rounds, call `StartNewMatch()` on the server for the next map. A map that arrives while the previous one is still building waits for that build to finish.
+
+The scene's own `generateOnStart` seed is turned off by `MapNetworkSync`, so a seed baked into the scene can never give each player a different map. `MapMatchBootstrap` in `MapTestScene` is the offline stand-in: it picks a map on start, F5 builds a new map in the same climate and F6 moves to the next climate.
+
+## Making sure every map is playable
+
+- **Reliable ranges.** `Tools > Map > Quality > Audit Parameter Ranges` samples 240 maps per climate, finds range ends where maps fail far more often than average, trims them, and keeps a trim only if 240 fresh maps confirm it helps. Paste the lines it reports into `ClimateContentBuilder.Climates.cs` (the source of truth); `...And Apply` also updates the climate assets. After the last audit every climate passes the filter on 90 to 100% of random maps.
+- **No failed map is ever played.** The director evaluates several candidates per match. If none passes, it keeps drawing from the audited ranges until one does (`rescueAttempts`, 64 by default).
+- **The learned model has to earn its say.** Rating sessions follow the policy from the first rating, but matches only follow what raters liked for a parameter once it has 8 ratings in that climate. The score model only ranks match maps once it beats the hand-written rules (see above).
+- **Proof on fully built maps.** `Tools > Map > Quality > Run Match Map Soak Test` chooses maps exactly as a match does, builds them completely, and checks: no errors, every chunk built, dry ground under every point of interest, at least 24 clear, dry, walkable spawn spots spread across the map, walls on every edge, and an identical second build of the same recipe. Report: `Logs/MapQualitySelfTest/MatchSoakTest.md`.
+
+## Testing the map over a real network
+
+`Tools > Map > Network > Build Network Test Player` creates `MapNetworkTestScene` and builds `Builds/MapNetworkTest/MapNetworkTest.exe`. Start one host and one or more clients on the same PC:
+
+```
+MapNetworkTest.exe -batchmode -nographics -mapNetRole host -mapNetClients 2 -mapNetMatches 3 -logFile host.log
+MapNetworkTest.exe -batchmode -nographics -mapNetRole client -logFile client1.log
+```
+
+The host plays the given number of matches. For each one it waits until every client has built the new map with the host's fingerprint, then starts the next. Its log ends with `[MapNetworkTest] PASS` or `FAIL`. Add `-mapNetAddress <ip>` on clients to test across two PCs.
 
 ## Rating maps and training the model
 
@@ -49,17 +70,15 @@ Until a climate has enough ratings, map selection uses the hand-written rules in
 
 ## Rating session (the learning loop)
 
-The rating session is the runtime version of the rating form. It works in play mode and in builds, so anyone on the team can rate maps without opening the inspector. The scripts are ready; the scene is still to be made:
+The rating session is the runtime version of the rating form. It works in play mode and in builds, so anyone on the team can rate maps without opening the inspector. Open `Assets/Scenes/MapRatingSessionScene.unity` and press Play. `Tools > Map > Quality > Create Rating Session Scene` rebuilds the scene if it is ever lost.
 
-1. Copy `MapTestScene` (or start from one with a `TerrainGenerator` and its companions).
-2. On the generator object, add `MapRatingSession` and `MapRatingPanel`. Turn off `generateOnStart` on the generator and remove or disable `MapMatchBootstrap`.
-3. Put `FlyCamera` on the main camera and drop the player.
-
-In play mode, the panel asks for your name, then shows one map at a time:
+The panel asks for your name, then shows one map at a time, starting from the overview camera:
 
 - **Overall** score from 1 to 10, plus Good or Bad.
 - **Each parameter** from `--` (much too low) through `OK` (just right) to `++` (much too high). Skip any you have no opinion on. Parameters the climate keeps fixed are hidden.
 - **Submit** (Enter) saves the rating, updates the learning policy at once, and builds the next map from the updated policy. **Skip** (N), **Undo last**, **Overview** (1) and **Ground spot** (2) are on the panel; Tab hides it.
+
+The session spreads ratings across all climates. Tick "Stay on this climate" to keep rating one and see the model learn it within a few maps.
 
 The model's guesses are hidden while you rate so they cannot sway you; tick "Show model guesses" to see them. Before each rating is saved, the session stores what the model expected for every parameter, so the training report can show how well it guesses.
 
@@ -93,7 +112,10 @@ A settings menu can call `VegetationQuality.ApplyPreset(QualitySettings.GetQuali
 | `-executeMethod MapQualitySelfTest.RunFromCommandLine` | Command-line version of the pipeline self-test. |
 | `-executeMethod MapQualityTrainer.TrainFromCommandLine` | Command-line training. |
 | `-executeMethod MapPolicySelfTest.RunFromCommandLine` | Command-line version of the learning loop self-test. |
-| `-executeMethod MapRatingSessionSmokeTest.Run` | Headless play-mode test of the rating session: rates two maps, checks the dataset and policy, undoes. Run without `-quit`. |
+| `-executeMethod MapRangeAudit.RunFromCommandLine [-applyRanges]` | Parameter range audit. |
+| `-executeMethod MapMatchSoakTest.RunFromCommandLine -soakMaps 25` | Builds that many match maps per climate and checks each is playable. Exits 1 if any is not. |
+| `-executeMethod MapNetworkTestBuild.BuildFromCommandLine` | Builds the network test player. |
+| `-executeMethod MapRatingSessionSmokeTest.Run` | Play-mode test of the rating scene: rates two maps, checks the dataset and policy, undoes. Run without `-quit`. |
 
 ## Adding a climate
 
