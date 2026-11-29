@@ -17,6 +17,7 @@ using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 public sealed class LanHostMigrationManager : MonoBehaviour
 {
     private const string LobbySceneName = "LobbyScene_v1";
+    private const string GameplaySceneName = "RoundImplementation";
 
     [Serializable]
     public struct MigrationPlayer
@@ -32,6 +33,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         public string SessionId;
         public int Generation;
         public uint Revision;
+        public string ActiveSceneName;
         public MigrationPlayer[] Players;
         public string LobbyCode;
         public string RoomName;
@@ -45,6 +47,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         public string SessionId;
         public int Generation;
         public string SuccessorToken;
+        public string ActiveSceneName;
         public MigrationPlayer[] Players;
         public string LobbyCode;
         public string RoomName;
@@ -117,6 +120,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
     private int _serverGeneration;
     private int _nextJoinOrder;
     private uint _serverRevision;
+    private string _lastPublishedSceneName = string.Empty;
 
     private bool _subscribed;
     private bool _hasPendingPlan;
@@ -124,7 +128,8 @@ public sealed class LanHostMigrationManager : MonoBehaviour
     private bool _departingHost;
     private bool _prepareServerFromMigrationPlan;
     private bool _startingReplacementServer;
-    private bool _replacementLobbyLoadPending;
+    private bool _replacementSceneLoadPending;
+    private string _replacementSceneName = string.Empty;
     private bool _migrationConnectAttemptInProgress;
     private bool _checkingOriginalHost;
     private bool _applicationQuitting;
@@ -156,10 +161,19 @@ public sealed class LanHostMigrationManager : MonoBehaviour
 
     private void Update()
     {
-        if (_migrationDiscovery == null)
-            return;
+        if (_networkManager != null &&
+            _networkManager.IsServerStarted &&
+            !string.IsNullOrEmpty(_serverSessionId) &&
+            TryGetLoadedMigrationSceneName(out string sceneName) &&
+            !string.Equals(
+                sceneName,
+                _lastPublishedSceneName,
+                StringComparison.Ordinal))
+        {
+            PublishServerRoster();
+        }
 
-        _migrationDiscovery.Poll();
+        _migrationDiscovery?.Poll();
     }
 
     private void OnApplicationQuit()
@@ -169,13 +183,13 @@ public sealed class LanHostMigrationManager : MonoBehaviour
 
     private void OnDisable()
     {
-        CancelReplacementLobbyLoad();
+        CancelReplacementSceneLoad();
         Unsubscribe();
     }
 
     private void OnDestroy()
     {
-        CancelReplacementLobbyLoad();
+        CancelReplacementSceneLoad();
         Unsubscribe();
         DisposeMigrationDiscovery();
         ClearServerState();
@@ -274,6 +288,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             SessionId = _serverSessionId,
             Generation = _serverGeneration + 1,
             SuccessorToken = successorToken,
+            ActiveSceneName = GetCurrentMigrationSceneName(),
             Players = players,
             LobbyCode = LocalLobbySession.LobbyCode,
             RoomName = LocalLobbySession.RoomName,
@@ -300,6 +315,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             $"[HostMigration] Handoff plan sent: " +
             $"session={ShortToken(safePlan.SessionId)}, " +
             $"generation={safePlan.Generation}, " +
+            $"scene={safePlan.ActiveSceneName}, " +
             $"nextHost={ShortToken(safePlan.SuccessorToken)}.",
             this);
 
@@ -335,6 +351,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             SessionId = _clientSnapshot.SessionId,
             Generation = _clientSnapshot.Generation + 1,
             SuccessorToken = successorToken,
+            ActiveSceneName = _clientSnapshot.ActiveSceneName,
             Players = _clientSnapshot.Players,
             LobbyCode = _clientSnapshot.LobbyCode,
             RoomName = _clientSnapshot.RoomName,
@@ -434,13 +451,13 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             EnsureServerSession();
 
             if (_startingReplacementServer)
-                LoadFreshReplacementLobby();
+                LoadFreshReplacementScene();
             else
                 StartCurrentHostPresenceResponder();
         }
         else if (args.ConnectionState == LocalConnectionState.Stopped)
         {
-            CancelReplacementLobbyLoad();
+            CancelReplacementSceneLoad();
             DisposeMigrationDiscovery();
             ClearServerState();
         }
@@ -713,9 +730,9 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         }
     }
 
-    private void LoadFreshReplacementLobby()
+    private void LoadFreshReplacementScene()
     {
-        if (_replacementLobbyLoadPending ||
+        if (_replacementSceneLoadPending ||
             !_startingReplacementServer ||
             _networkManager == null ||
             _networkManager.SceneManager == null)
@@ -723,33 +740,43 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             return;
         }
 
-        _replacementLobbyLoadPending = true;
+        if (!_hasPendingPlan ||
+            !IsSupportedMigrationScene(_pendingPlan.ActiveSceneName))
+        {
+            BeginMigrationFailure(
+                "The replacement host does not have a valid scene to reload.");
+            return;
+        }
+
+        _replacementSceneName = _pendingPlan.ActiveSceneName;
+        _replacementSceneLoadPending = true;
         _networkManager.SceneManager.OnLoadEnd +=
-            OnReplacementLobbyLoadEnd;
+            OnReplacementSceneLoadEnd;
 
         // The old server deinitialized every scene NetworkObject when it
-        // disconnected. Loading a fresh global lobby gives the replacement
-        // server and all reconnecting clients new, initialized NetworkObjects.
+        // disconnected. Loading a fresh copy of the recorded global scene gives
+        // the replacement server and reconnecting clients initialized objects.
         SceneLoadData sceneLoadData =
-            new SceneLoadData(LobbySceneName);
+            new SceneLoadData(_replacementSceneName);
         sceneLoadData.ReplaceScenes = ReplaceOption.All;
         _networkManager.SceneManager.LoadGlobalScenes(sceneLoadData);
 
         Debug.Log(
             "[HostMigration] Replacement server is reloading " +
-            LobbySceneName + " as a global FishNet scene.",
+            _replacementSceneName + " as a global FishNet scene.",
             this);
     }
 
-    private void OnReplacementLobbyLoadEnd(SceneLoadEndEventArgs args)
+    private void OnReplacementSceneLoadEnd(SceneLoadEndEventArgs args)
     {
-        if (!_replacementLobbyLoadPending ||
+        if (!_replacementSceneLoadPending ||
             !args.QueueData.AsServer)
         {
             return;
         }
 
-        CancelReplacementLobbyLoad();
+        string loadedSceneName = _replacementSceneName;
+        CancelReplacementSceneLoad();
 
         if (!_startingReplacementServer ||
             !_networkManager.IsServerStarted)
@@ -758,23 +785,25 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         }
 
         Debug.Log(
-            "[HostMigration] Fresh replacement lobby is ready. " +
+            "[HostMigration] Fresh replacement scene " +
+            loadedSceneName + " is ready. " +
             "Starting the new host client.",
             this);
 
         StartReplacementHostClient();
     }
 
-    private void CancelReplacementLobbyLoad()
+    private void CancelReplacementSceneLoad()
     {
         if (_networkManager != null &&
             _networkManager.SceneManager != null)
         {
             _networkManager.SceneManager.OnLoadEnd -=
-                OnReplacementLobbyLoadEnd;
+                OnReplacementSceneLoadEnd;
         }
 
-        _replacementLobbyLoadPending = false;
+        _replacementSceneLoadPending = false;
+        _replacementSceneName = string.Empty;
     }
 
     private void StartReplacementHostClient()
@@ -823,7 +852,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         _startingReplacementServer = false;
         _prepareServerFromMigrationPlan = false;
         _checkingOriginalHost = false;
-        CancelReplacementLobbyLoad();
+        CancelReplacementSceneLoad();
         _migrationConnectAttemptInProgress = false;
 
         // The host keeps its responder for the whole session. Besides helping
@@ -852,7 +881,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
     private IEnumerator StopAfterMigrationFailureAndReturn()
     {
         LocalLobbySession.MarkIntentionalDisconnect();
-        CancelReplacementLobbyLoad();
+        CancelReplacementSceneLoad();
 
         LocalLobbyPublisher publisher =
             GetComponent<LocalLobbyPublisher>();
@@ -878,7 +907,8 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         _hasPendingPlan = false;
         _startingReplacementServer = false;
         _prepareServerFromMigrationPlan = false;
-        _replacementLobbyLoadPending = false;
+        _replacementSceneLoadPending = false;
+        _replacementSceneName = string.Empty;
         _migrationConnectAttemptInProgress = false;
         _checkingOriginalHost = false;
         LocalLobbySession.Clear();
@@ -908,6 +938,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         _knownReadyStates.Clear();
         _serverRevision = 0;
         _nextJoinOrder = 0;
+        _lastPublishedSceneName = string.Empty;
 
         if (_prepareServerFromMigrationPlan && _hasPendingPlan)
         {
@@ -1057,6 +1088,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             SessionId = _serverSessionId,
             Generation = _serverGeneration,
             Revision = ++_serverRevision,
+            ActiveSceneName = GetCurrentMigrationSceneName(),
             Players = GetSortedServerPlayers(),
             LobbyCode = LocalLobbySession.LobbyCode,
             RoomName = LocalLobbySession.RoomName,
@@ -1064,6 +1096,8 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             IsListed = LocalLobbySession.IsListed,
             PreferredPort = LocalLobbySession.Port
         };
+
+        _lastPublishedSceneName = snapshot.ActiveSceneName;
 
         _networkManager.ServerManager.Broadcast(
             snapshot,
@@ -1113,6 +1147,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             $"[HostMigration] Roster received: " +
             $"session={ShortToken(safeSnapshot.SessionId)}, " +
             $"generation={safeSnapshot.Generation}, " +
+            $"scene={safeSnapshot.ActiveSceneName}, " +
             $"players={safeSnapshot.Players.Length}, " +
             $"nextHost={ShortToken(ElectedSuccessorToken)}, " +
             $"thisPlayerIsNext={IsLocalPlayerElectedSuccessor}.",
@@ -1163,6 +1198,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         Debug.Log(
             $"[HostMigration] Handoff plan received: " +
             $"generation={safePlan.Generation}, " +
+            $"scene={safePlan.ActiveSceneName}, " +
             $"thisPlayerWillHost=" +
             $"{string.Equals(safePlan.SuccessorToken, LocalLobbySession.PlayerToken, StringComparison.Ordinal)}.",
             this);
@@ -1177,6 +1213,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         if (!IsValidPlayerToken(snapshot.SessionId) ||
             snapshot.Generation < 0 ||
             snapshot.Revision == 0 ||
+            !IsSupportedMigrationScene(snapshot.ActiveSceneName) ||
             !LobbyCodeUtility.IsValid(snapshot.LobbyCode) ||
             snapshot.MaxPlayers < 1 || snapshot.MaxPlayers > 16 ||
             snapshot.PreferredPort < 1 ||
@@ -1199,6 +1236,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             SessionId = snapshot.SessionId,
             Generation = snapshot.Generation,
             Revision = snapshot.Revision,
+            ActiveSceneName = snapshot.ActiveSceneName,
             Players = players,
             LobbyCode = LobbyCodeUtility.Normalize(snapshot.LobbyCode),
             RoomName = roomName,
@@ -1218,6 +1256,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         if (!IsValidPlayerToken(plan.SessionId) ||
             plan.Generation < 1 ||
             !IsValidPlayerToken(plan.SuccessorToken) ||
+            !IsSupportedMigrationScene(plan.ActiveSceneName) ||
             !LobbyCodeUtility.IsValid(plan.LobbyCode) ||
             plan.MaxPlayers < 1 || plan.MaxPlayers > 16 ||
             plan.PreferredPort < 1 ||
@@ -1261,6 +1300,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             SessionId = plan.SessionId,
             Generation = plan.Generation,
             SuccessorToken = plan.SuccessorToken,
+            ActiveSceneName = plan.ActiveSceneName,
             Players = players,
             LobbyCode = LobbyCodeUtility.Normalize(plan.LobbyCode),
             RoomName = roomName,
@@ -1269,6 +1309,46 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             PreferredPort = plan.PreferredPort
         };
         return true;
+    }
+
+    private static string GetCurrentMigrationSceneName()
+    {
+        return TryGetLoadedMigrationSceneName(out string sceneName)
+            ? sceneName
+            : LobbySceneName;
+    }
+
+    private static bool TryGetLoadedMigrationSceneName(
+        out string sceneName)
+    {
+        // Prefer the gameplay scene when it is loaded. FishNet scene changes
+        // can briefly leave more than one Unity scene loaded during a transition.
+        if (UnitySceneManager.GetSceneByName(GameplaySceneName).isLoaded)
+        {
+            sceneName = GameplaySceneName;
+            return true;
+        }
+
+        if (UnitySceneManager.GetSceneByName(LobbySceneName).isLoaded)
+        {
+            sceneName = LobbySceneName;
+            return true;
+        }
+
+        sceneName = string.Empty;
+        return false;
+    }
+
+    private static bool IsSupportedMigrationScene(string sceneName)
+    {
+        return string.Equals(
+                   sceneName,
+                   LobbySceneName,
+                   StringComparison.Ordinal) ||
+               string.Equals(
+                   sceneName,
+                   GameplaySceneName,
+                   StringComparison.Ordinal);
     }
 
     private static bool TryValidatePlayers(
@@ -1392,6 +1472,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         _serverGeneration = 0;
         _serverRevision = 0;
         _nextJoinOrder = 0;
+        _lastPublishedSceneName = string.Empty;
     }
 
     private void ClearClientState()
@@ -1404,7 +1485,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         _prepareServerFromMigrationPlan = false;
         _startingReplacementServer = false;
         _checkingOriginalHost = false;
-        CancelReplacementLobbyLoad();
+        CancelReplacementSceneLoad();
         _migrationConnectAttemptInProgress = false;
         _replacementRoom = null;
         DisposeMigrationDiscovery();

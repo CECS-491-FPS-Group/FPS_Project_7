@@ -11,6 +11,14 @@ using Debug = UnityEngine.Debug;
 /// </summary>
 public static class GenerationScheduler
 {
+    // A standalone build reports every logical processor on the machine. Using
+    // processorCount - 1 here meant that each local game copy created 15 terrain
+    // workers on the test PC. Three players therefore competed with 45 terrain
+    // workers plus Unity's own threads, and the last client could take an
+    // extremely long time to finish its terrain. Keep the per-process pool small
+    // so several LAN clients can generate their worlds fairly on one computer.
+    const int MaxWorkersPerProcess = 2;
+
     struct WorkItem
     {
         public Func<object> Generate;
@@ -56,7 +64,15 @@ public static class GenerationScheduler
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Bootstrap()
     {
-        workerCount = Mathf.Max(1, SystemInfo.processorCount - 1);
+        // Terrain callbacks are applied by GenerationSchedulerPump.Update().
+        // Explicitly keep Unity updating when this game window is not focused;
+        // this matters when testing several standalone clients at once.
+        Application.runInBackground = true;
+
+        workerCount = Mathf.Clamp(
+            SystemInfo.processorCount - 1,
+            1,
+            MaxWorkersPerProcess);
         Application.quitting += Shutdown;
         GenerationSchedulerPump.Create();
     }
@@ -77,6 +93,10 @@ public static class GenerationScheduler
 
             running = true;
             workers = new Thread[workerCount];
+            Debug.Log(string.Format(
+                "[GenerationScheduler] Starting {0} terrain worker(s) for this game process.",
+                workerCount));
+
             for (int i = 0; i < workers.Length; i++)
             {
                 workers[i] = new Thread(WorkerLoop);

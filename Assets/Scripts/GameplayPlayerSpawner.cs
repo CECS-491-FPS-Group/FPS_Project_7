@@ -15,6 +15,8 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 {
     private const string GameplaySceneName = "RoundImplementation";
     private const string LobbySceneName = "LobbyScene_v1";
+    private const float TerrainReadyRetrySeconds = 0.75f;
+    private const float TerrainStartRecoveryDelaySeconds = 1.5f;
     private static readonly Vector2[] SpawnOffsets =
     {
         new Vector2(-4f, 0f), new Vector2(4f, 0f),
@@ -26,6 +28,11 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
     };
 
     public struct TerrainReadyMessage : IBroadcast
+    {
+        public int Seed;
+    }
+
+    public struct TerrainReadyAcknowledgement : IBroadcast
     {
         public int Seed;
     }
@@ -60,6 +67,9 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
     private readonly Dictionary<NetworkConnection, float> _spawnRetryAt = new();
     private TerrainGenerator _terrain;
     private bool _reportedTerrainReady;
+    private float _nextTerrainReadyReportAt;
+    private float _terrainFirstObservedAt = -1f;
+    private bool _terrainRecoveryAttempted;
     private bool _returningToLobby;
     private double _nextStateSnapshotTime;
 
@@ -73,6 +83,8 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         _networkManager.ServerManager.OnRemoteConnectionState += OnRemoteConnectionState;
         _networkManager.ServerManager.OnServerConnectionState += OnServerConnectionState;
         _networkManager.ServerManager.RegisterBroadcast<TerrainReadyMessage>(OnTerrainReady);
+        _networkManager.ClientManager.RegisterBroadcast<TerrainReadyAcknowledgement>(
+            OnTerrainReadyAcknowledged);
         _networkManager.ClientManager.OnClientConnectionState += OnClientConnectionState;
 
         if (_identityManager != null)
@@ -98,6 +110,8 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         _networkManager.ServerManager.OnRemoteConnectionState -= OnRemoteConnectionState;
         _networkManager.ServerManager.OnServerConnectionState -= OnServerConnectionState;
         _networkManager.ServerManager.UnregisterBroadcast<TerrainReadyMessage>(OnTerrainReady);
+        _networkManager.ClientManager.UnregisterBroadcast<TerrainReadyAcknowledgement>(
+            OnTerrainReadyAcknowledged);
         _networkManager.ClientManager.OnClientConnectionState -= OnClientConnectionState;
 
         if (_identityManager != null)
@@ -122,6 +136,9 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         {
             _terrain = null;
             _reportedTerrainReady = false;
+            _nextTerrainReadyReportAt = 0f;
+            _terrainFirstObservedAt = -1f;
+            _terrainRecoveryAttempted = false;
             return;
         }
 
@@ -129,20 +146,57 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         {
             _terrain = null;
             _reportedTerrainReady = false;
+            _nextTerrainReadyReportAt = 0f;
+            _terrainFirstObservedAt = -1f;
+            _terrainRecoveryAttempted = false;
             foreach (GameObject root in scene.GetRootGameObjects())
             {
-                _terrain = root.GetComponentInChildren<TerrainGenerator>();
+                // Include inactive children. FishNet may initialize scene objects
+                // before Unity reaches Start() on every ordinary scene component.
+                _terrain = root.GetComponentInChildren<TerrainGenerator>(true);
                 if (_terrain != null) break;
+            }
+
+            if (_terrain != null)
+            {
+                _terrainFirstObservedAt = Time.unscaledTime;
+                Debug.Log(
+                    $"[GameplayPlayerSpawner] Found local terrain generator. " +
+                    $"Active={_terrain.gameObject.activeInHierarchy}, " +
+                    $"Enabled={_terrain.enabled}, " +
+                    $"Generated={_terrain.IsGenerated}.",
+                    this);
             }
         }
 
-        if (_terrain == null || !_terrain.IsGenerated) return;
+        if (_terrain == null) return;
 
-        if (!_reportedTerrainReady && _networkManager.IsClientStarted &&
-            _networkManager.ClientManager.Connection.IsAuthenticated)
+        if (!_terrain.IsGenerated)
         {
-            _networkManager.ClientManager.Broadcast(new TerrainReadyMessage { Seed = _terrain.Seed });
-            _reportedTerrainReady = true;
+            TryRecoverTerrainGeneration();
+            return;
+        }
+
+        if (!_reportedTerrainReady &&
+            _networkManager.IsClientStarted &&
+            _networkManager.ClientManager.Connection.IsAuthenticated &&
+            Time.unscaledTime >= _nextTerrainReadyReportAt)
+        {
+            bool firstAttempt = _nextTerrainReadyReportAt <= 0f;
+            _networkManager.ClientManager.Broadcast(
+                new TerrainReadyMessage { Seed = _terrain.Seed },
+                Channel.Reliable);
+
+            if (firstAttempt)
+            {
+                Debug.Log(
+                    $"[GameplayPlayerSpawner] Local terrain generated; " +
+                    $"reporting seed {_terrain.Seed} to the host.",
+                    this);
+            }
+
+            _nextTerrainReadyReportAt =
+                Time.unscaledTime + TerrainReadyRetrySeconds;
         }
 
         // Revisit eligibility when either terrain generation or scene presence finishes last.
@@ -153,20 +207,123 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         }
     }
 
-    private void OnTerrainReady(NetworkConnection connection, TerrainReadyMessage message, Channel channel)
+    private void TryRecoverTerrainGeneration()
     {
-        Scene scene = UnityEngine.SceneManagement.SceneManager.GetSceneByName(GameplaySceneName);
-        if (_returningToLobby || !scene.IsValid() || !scene.isLoaded ||
-            !connection.IsActive || !connection.IsAuthenticated) return;
-        if (_terrainReady.ContainsKey(connection)) return;
-        _terrainReady.Add(connection, message.Seed);
-        Debug.Log($"[GameplayPlayerSpawner] Terrain ready for client {connection.ClientId} (seed {message.Seed}).", this);
+        if (_terrain == null ||
+            _terrain.IsGenerated ||
+            _terrainRecoveryAttempted ||
+            _terrainFirstObservedAt < 0f ||
+            Time.unscaledTime - _terrainFirstObservedAt <
+                TerrainStartRecoveryDelaySeconds ||
+            GenerationScheduler.Outstanding > 0)
+        {
+            return;
+        }
+
+        _terrainRecoveryAttempted = true;
+
+        // Generate() is safe to invoke directly even if Unity missed this
+        // component's normal Start() callback. Do it only once, and only when
+        // the shared scheduler has no work, so an ordinary generation is never
+        // cleared or duplicated.
+        Debug.LogWarning(
+            $"[GameplayPlayerSpawner] Terrain generation did not start " +
+            $"automatically after {TerrainStartRecoveryDelaySeconds:0.0} " +
+            $"seconds. Starting it through the recovery path. " +
+            $"Active={_terrain.gameObject.activeInHierarchy}, " +
+            $"Enabled={_terrain.enabled}.",
+            this);
+
+        _terrain.Generate();
+
+        if (!_terrain.IsGenerated && GenerationScheduler.Outstanding == 0)
+        {
+            Debug.LogError(
+                "[GameplayPlayerSpawner] The terrain recovery call did not " +
+                "queue any generation work. Check the TerrainGenerator " +
+                "settings and whether its GameObject is active.",
+                this);
+        }
+    }
+
+    private void OnTerrainReady(
+        NetworkConnection connection,
+        TerrainReadyMessage message,
+        Channel channel)
+    {
+        if (_returningToLobby ||
+            connection == null ||
+            !connection.IsActive ||
+            !connection.IsAuthenticated)
+        {
+            return;
+        }
+
+        // Keep this report even when the host has not finished loading the
+        // gameplay scene. Update() will retry spawning after the scene,
+        // terrain, identity, and scene-presence requirements are all ready.
+        bool firstReport = !_terrainReady.ContainsKey(connection);
+        _terrainReady[connection] = message.Seed;
+
+        // Confirm receipt so this client can stop retrying. Sending this for
+        // duplicate reports is intentional in case an earlier acknowledgement
+        // was lost while scenes were changing.
+        _networkManager.ServerManager.Broadcast(
+            connection,
+            new TerrainReadyAcknowledgement { Seed = message.Seed },
+            true,
+            Channel.Reliable);
+
+        if (firstReport)
+        {
+            Debug.Log(
+                $"[GameplayPlayerSpawner] Terrain ready for client " +
+                $"{connection.ClientId} (seed {message.Seed}).",
+                this);
+        }
+
+        // If the server scene is already loaded, try immediately. Otherwise
+        // the normal Update() loop will perform this attempt later.
+        Scene scene = UnityEngine.SceneManagement.SceneManager.GetSceneByName(
+            GameplaySceneName);
+
+        if (_networkManager.IsServerStarted &&
+            scene.IsValid() &&
+            scene.isLoaded)
+        {
+            TrySpawnPlayer(connection, scene);
+        }
+    }
+
+    private void OnTerrainReadyAcknowledged(
+        TerrainReadyAcknowledgement acknowledgement,
+        Channel channel)
+    {
+        if (_terrain == null ||
+            !_terrain.IsGenerated ||
+            acknowledgement.Seed != _terrain.Seed)
+        {
+            return;
+        }
+
+        if (!_reportedTerrainReady)
+        {
+            Debug.Log(
+                $"[GameplayPlayerSpawner] Host acknowledged terrain seed " +
+                $"{acknowledgement.Seed} for the local client.",
+                this);
+        }
+
+        _reportedTerrainReady = true;
     }
 
     private void OnClientConnectionState(ClientConnectionStateArgs args)
     {
         if (args.ConnectionState == LocalConnectionState.Stopped)
+        {
             _reportedTerrainReady = false;
+            _nextTerrainReadyReportAt = 0f;
+        }
     }
 
     private void OnClientPresenceChangeEnd(ClientPresenceChangeEventArgs args)
@@ -652,6 +809,9 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         _spawnRetryAt.Clear();
         _terrain = null;
         _reportedTerrainReady = false;
+        _nextTerrainReadyReportAt = 0f;
+        _terrainFirstObservedAt = -1f;
+        _terrainRecoveryAttempted = false;
         _nextStateSnapshotTime = 0d;
     }
 
