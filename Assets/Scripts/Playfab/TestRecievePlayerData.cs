@@ -2,6 +2,7 @@ using UnityEngine;
 using PlayFab;
 using PlayFab.ClientModels;
 using Unity.VisualScripting;
+using System.Collections.Generic;
 
 public class TestRecievePlayerData : MonoBehaviour
 {
@@ -15,6 +16,10 @@ public class TestRecievePlayerData : MonoBehaviour
     // https://learn.microsoft.com/en-us/rest/api/playfab/cloudscript/server-side-cloud-script/execute-function?view=playfab-rest
     // loginresult contains the entitykey, which can be passed in a request to run the cloudscript function to execute that function on the player. 
 
+    // https://fish-networking.gitbook.io/docs/guides/high-level-overview/terminology/server-client-host
+    // todo: check if the machine is running as server (and in testing environments, host).
+    // if so, they're the ones that will upload the match instance to playfab for every player
+    // maybe create a cloudscript in playfab for sending the whole scoreboard, then the cloud script can update each player's info
     LoginResult login;
 
     void testCloudScript()
@@ -24,11 +29,28 @@ public class TestRecievePlayerData : MonoBehaviour
             FunctionName = "helloWorld",
             FunctionParameter = new
             {
-                // these dumbasses at microsoft fucked up a null check
-                inputValue = "hey man the food truck's here we gotta go\nyea lemme just bang out this example function real quick"
+                inputValue = "Example Input. Hello!"
             }
         };
         PlayFabClientAPI.ExecuteCloudScript(request, testCloudScriptSuccess, OnError);
+    }
+
+    void testPlayerDataUpdate()
+    {
+        var request = new UpdateUserDataRequest
+        {
+            Data = new Dictionary<string, string>
+            {
+                { "coolnessLevel", "radical" }
+            }
+        };
+
+        PlayFabClientAPI.UpdateUserData(request, testPlayerDataUpdateSuccess, OnError);
+    }
+
+    void testPlayerDataUpdateSuccess(UpdateUserDataResult result)
+    {
+        Debug.Log("Successfully updated player data!"); 
     }
 
     void testCloudScriptSuccess(ExecuteCloudScriptResult result)
@@ -69,6 +91,9 @@ public class TestRecievePlayerData : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        
+        if (Input.GetKeyDown(KeyCode.Space))
+        {
+            testPlayerDataUpdate();
+        }
     }
 }
