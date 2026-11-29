@@ -1,0 +1,157 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 016f8327bc397384c9c2f621d960ef29, type: 3}
+  m_Name: Mountains
+  m_EditorClassIdentifier: Assembly-CSharp::ClimateProfile
+  id: mountains
+  displayName: Mountains
+  description: 'Steep alpine relief: pine forests in the valleys, scree and cliffs
+    above, snow on the peaks.'
+  uiColour: {r: 0.4862745, g: 0.54901963, b: 0.6, a: 1}
+  selectable: 1
+  randomWeight: 1
+  ranges:
+  - param: 0
+    min: 164
+    max: 220
+  - param: 1
+    min: 5
+    max: 6
+  - param: 2
+    min: 0.42
+    max: 0.5
+  - param: 3
+    min: 2.2
+    max: 2.6
+  - param: 4
+    min: 80
+    max: 115
+  - param: 5
+    min: 0.3
+    max: 0.5
+  - param: 6
+    min: 35
+    max: 80
+  - param: 7
+    min: 0
+    max: 0
+  - param: 8
+    min: 0
+    max: 0
+  - param: 9
+    min: 2
+    max: 7
+  - param: 10
+    min: 0.5
+    max: 0.65
+  - param: 11
+    min: 5
+    max: 7
+  - param: 12
+    min: 0
+    max: 2
+  - param: 13
+    min: 0.1
+    max: 0.2
+  - param: 14
+    min: 3
+    max: 6
+  - param: 15
+    min: 0.8
+    max: 1.25
+  - param: 16
+    min: 0.7
+    max: 1.2
+  - param: 17
+    min: 0.8
+    max: 1.4
+  - param: 18
+    min: 0.7
+    max: 1.1
+  heightCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0.59999996
+      outSlope: 0.59999996
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.2
+      value: 0.12
+      inSlope: 0.77142847
+      outSlope: 0.77142847
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.55
+      value: 0.45
+      inSlope: 1.0825397
+      outSlope: 1.0825397
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1.2222223
+      outSlope: 1.2222223
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  layout: {fileID: 11400000, guid: 1a900209f250bd34ca8e8ed1017b34f3, type: 2}
+  structures: {fileID: 11400000, guid: e8df2e5758a0907428a82d45845dc92e, type: 2}
+  surface: {fileID: 11400000, guid: 02ba23fbc08dd06409b0da9acfd6e986, type: 2}
+  roadMaterial: {fileID: 2100000, guid: 9e67590775e5ff545bdb40a6e24221e8, type: 2}
+  bridgeMaterial: {fileID: 0}
+  waterStyle: 1
+  waterMaterial: {fileID: 2100000, guid: 2a4f593caf036f94087ad7c4b71b4793, type: 2}
+  vegetation: {fileID: 11400000, guid: 1c2d839a6bd330a4ca446e134ef53bfc, type: 2}
+  atmosphere:
+    sunColour: {r: 1, g: 0.9647059, b: 0.91764706, a: 1}
+    sunIntensity: 1.7
+    sunElevation: 53.17383
+    sunAzimuth: 306.29883
+    shadowStrength: 0.9
+    skyCubemap: {fileID: 8900000, guid: 0ee44ee772726924e902557f019b2692, type: 3}
+    skyRotation: 0
+    skyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    skyGroundColour: {r: 0.37, g: 0.35, b: 0.34, a: 1}
+    atmosphereThickness: 1
+    skyExposure: 2.075895
+    ambientIntensity: 1
+    useTrilightAmbient: 1
+    ambientSky: {r: 0.40615898, g: 0.6200784, b: 1.031578, a: 3.321432}
+    ambientEquator: {r: 0.9616562, g: 1.2582872, b: 1.6822789, a: 3.321432}
+    ambientGround: {r: 0.33657968, g: 0.4404005, b: 0.58879757, a: 1.1625012}
+    fog: 1
+    fogColour: {r: 0.72156864, g: 0.78431374, b: 0.84705883, a: 1}
+    fogDensity: 0.0009
+    postExposure: 0
+    contrast: 12
+    saturation: 0
+    temperature: 0
+    colourFilter: {r: 1, g: 1, b: 1, a: 1}
+    bloomIntensity: 0.25
+    vignette: 0.18
+    windStrength: 0.8

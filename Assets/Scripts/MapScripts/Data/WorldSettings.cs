@@ -12,7 +12,7 @@ public class WorldSettings : UpdatableData
     [Min(1)]
     public int gridSize = 5;
 
-    [Tooltip("Saved seed used by each peer. All participants must share the same world settings/build.")]
+    [Tooltip("Seed used when nothing supplies one at runtime. The server overrides this per match.")]
     public int editorSeed = 1;
 
     [Tooltip("Roads, points of interest and building pads. Leave empty to generate bare terrain.")]

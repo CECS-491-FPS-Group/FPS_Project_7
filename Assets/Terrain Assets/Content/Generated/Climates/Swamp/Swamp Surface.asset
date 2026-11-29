@@ -1,0 +1,119 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3df78e3e0f0eb341964a72a985899df, type: 3}
+  m_Name: Swamp Surface
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
+  layers:
+  - name: sparse_grass
+    albedo: {fileID: 2800000, guid: d95faff2b9987e94b9a17b5c8e8268f6, type: 3}
+    normal: {fileID: 2800000, guid: ba35691cbc42c0d4d9b7590892c08df2, type: 3}
+    arm: {fileID: 2800000, guid: e098ff431664d9b479e855c3d9fc5105, type: 3}
+    tint: {r: 0.82, g: 0.86, b: 0.72, a: 1}
+    tileSize: 2.8
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 30
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.4
+    strength: 1
+  - name: forest_leaves_02
+    albedo: {fileID: 2800000, guid: 4546a5c396392a14ca1f3775550c3d9d, type: 3}
+    normal: {fileID: 2800000, guid: 6a900e50b58962243bb583045c724dd8, type: 3}
+    arm: {fileID: 2800000, guid: 79257601c1b1afc42a32d46238c479bf, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3.6
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 30
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.4
+    patchScale: 24
+    noiseBreakup: 0.35
+    strength: 1.2
+  - name: mud_forest
+    albedo: {fileID: 2800000, guid: 0cebfa1d1c9560e4c9bcb80fc2865b25, type: 3}
+    normal: {fileID: 2800000, guid: c64316ec81ea55344906dbb4a9254522, type: 3}
+    arm: {fileID: 2800000, guid: 44da962286a78204fb0c29a01902da4e, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.4
+    smoothness: 1.2
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 0.35
+    heightBlend: 0.05
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.5
+    patchScale: 30
+    noiseBreakup: 0.35
+    strength: 1.3
+  - name: brown_mud_03
+    albedo: {fileID: 2800000, guid: 92ad3d5a0775955408d594dd0e44a1fa, type: 3}
+    normal: {fileID: 2800000, guid: 2a769fd01a0a2d040a762e6bee3b9be9, type: 3}
+    arm: {fileID: 2800000, guid: 103e6ba27b3fb5040aa5acff3694f102, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.2
+    smoothness: 1.4
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 2.2
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 2.5
+  - name: mossy_rock
+    albedo: {fileID: 2800000, guid: 51d84a09ce0d9494c9497fb7266b4f43, type: 3}
+    normal: {fileID: 2800000, guid: b489ed4c6536c504dbf7bcded9ae3e10, type: 3}
+    arm: {fileID: 2800000, guid: b76b330941339e24982ae73ca73d123b, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 4
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 28
+    slopeEnd: 90
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 2
+  roadLayer: 2
+  roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
+  roadTintStrength: 0.2
+  roadEdge: {x: 0.45, y: 0.8}
+  heightBlendDepth: 0.15
+  macroScale: 120
+  macroStrength: 0.14
+  wetBand: 1.5
+  wetness: 0.65

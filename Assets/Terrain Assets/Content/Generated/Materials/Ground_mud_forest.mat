@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Ground_mud_forest
+  m_Shader: {fileID: 4800000, guid: d5f16dcb24199f840ab80b1747c2d843, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _ARMMAP
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ARMMap:
+        m_Texture: {fileID: 2800000, guid: 44da962286a78204fb0c29a01902da4e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _AlphaMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 0cebfa1d1c9560e4c9bcb80fc2865b25, type: 3}
+        m_Scale: {x: 4.1666665, y: 3.3333333}
+        m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 2800000, guid: c64316ec81ea55344906dbb4a9254522, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaClip: 0
+    - _Cull: 2
+    - _Cutoff: 0.45
+    - _Grime: 0
+    - _NormalStrength: 1
+    - _OcclusionStrength: 1
+    - _Roughness: 0.8
+    - _Translucency: 0
+    - _UseARM: 1
+    - _UseAlphaMap: 0
+    - _VertexColourStrength: 1
+    - _Wind: 0
+    - _WindAmount: 1
+    - _WindHeight: 2
+    - _WindSource: 1
+    m_Colors:
+    - _BaseColor: {r: 0.9, g: 0.9, b: 0.85, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

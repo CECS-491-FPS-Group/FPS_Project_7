@@ -16,6 +16,12 @@ public class StructureSettings : UpdatableData
 
     public bool faceNearestRoad = true;
 
+    [Tooltip("Builds enterable procedural buildings on pads. Takes priority over prefabs for the share below.")]
+    public BuildingStyle buildingStyle;
+    [Tooltip("Fraction of pads that get a procedural building when both a style and prefabs are set.")]
+    [Range(0f, 1f)]
+    public float proceduralShare = 1f;
+
     [Header("Bridges")]
     [Tooltip("Optional. Placed at the first dry point, facing along the span.")]
     public GameObject bridgeStart;
@@ -40,5 +46,10 @@ public class StructureSettings : UpdatableData
     public bool HasBuildingPrefabs
     {
         get { return buildingPrefabs != null && buildingPrefabs.Length > 0; }
+    }
+
+    public bool HasProceduralBuildings
+    {
+        get { return buildingStyle != null; }
     }
 }

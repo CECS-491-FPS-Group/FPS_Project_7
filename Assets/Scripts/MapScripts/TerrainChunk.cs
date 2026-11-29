@@ -13,6 +13,8 @@ public struct TerrainChunkConfig
     public WorldBuildProfile buildProfile;
     public int seed;
     public WorldLayout layout;
+    /// <summary>DontSave when generating outside play mode, so editor previews never end up in the scene file.</summary>
+    public HideFlags hideFlags;
 
     public bool RendersTerrain
     {
@@ -22,6 +24,8 @@ public struct TerrainChunkConfig
 
 public class TerrainChunk
 {
+    /// <summary>Raised once the heightmap exists and before any mesh is built.</summary>
+    public event System.Action<TerrainChunk> onHeightMapReady;
     public event System.Action<TerrainChunk> onReady;
 
     public readonly Vector2 coord;
@@ -29,7 +33,6 @@ public class TerrainChunk
     readonly TerrainChunkConfig config;
     readonly LODInfo[] detailLevels;
     readonly LODMesh[] lodMeshes;
-    bool disposed;
     readonly int colliderLODIndex;
     readonly GameObject meshObject;
     readonly MeshFilter meshFilter;
@@ -44,6 +47,7 @@ public class TerrainChunk
     bool hasCollider;
     bool hasRenderMesh;
     bool ready;
+    bool destroyed;
     int currentLODIndex = -1;
 
     public bool HasCollider { get { return hasCollider; } }
@@ -64,8 +68,6 @@ public class TerrainChunk
         this.viewer = viewer;
 
         detailLevels = config.detailLevels;
-        // An index past the end of detailLevels leaves the MeshCollider without a mesh,
-        // which drops anything standing on the chunk straight through it.
         colliderLODIndex = Mathf.Clamp(config.colliderLODIndex, 0, detailLevels.Length - 1);
         context = HeightMapContext.ForChunk(coord, config.meshSettings, config.worldSettings, config.seed, config.layout);
 
@@ -74,6 +76,7 @@ public class TerrainChunk
 
         meshObject = new GameObject("Terrain Chunk " + coord.x + "," + coord.y);
         meshObject.layer = config.layer;
+        meshObject.hideFlags = config.hideFlags;
         meshObject.transform.position = new Vector3(position.x, 0f, position.y);
         meshObject.transform.parent = config.parent;
 
@@ -112,9 +115,18 @@ public class TerrainChunk
 
     void OnHeightMapReceived(object heightMapObject)
     {
-        if (disposed || meshObject == null) return;
+        if (destroyed)
+        {
+            return;
+        }
+
         heightMap = (HeightMap)heightMapObject;
         heightMapReceived = true;
+
+        if (onHeightMapReady != null)
+        {
+            onHeightMapReady(this);
+        }
 
         RequestMesh(colliderLODIndex);
 
@@ -137,7 +149,16 @@ public class TerrainChunk
 
     void OnMeshReady(int lodIndex)
     {
-        if (disposed || meshObject == null) return;
+        if (destroyed)
+        {
+            if (lodMeshes[lodIndex].mesh != null)
+            {
+                DestroyObject(lodMeshes[lodIndex].mesh);
+                lodMeshes[lodIndex].mesh = null;
+            }
+            return;
+        }
+
         if (lodIndex == colliderLODIndex && !hasCollider)
         {
             meshCollider.sharedMesh = lodMeshes[lodIndex].mesh;
@@ -152,7 +173,7 @@ public class TerrainChunk
         RaiseReadyIfComplete();
     }
 
-    /// <summary>Picks the LOD mesh matching the viewer's distance. Bounded worlds never hide a chunk.</summary>
+    /// <summary>Picks the LOD mesh matching the viewer's distance.</summary>
     public void UpdateLevelOfDetail()
     {
         if (!heightMapReceived || !config.RendersTerrain)
@@ -229,20 +250,43 @@ public class TerrainChunk
 
     public void Destroy()
     {
-        disposed = true;
-        onReady = null;
-        foreach (LODMesh mesh in lodMeshes) mesh.Dispose();
+        destroyed = true;
+
         if (meshObject != null)
         {
-            if (Application.isPlaying) { meshObject.SetActive(false); Object.Destroy(meshObject); }
-            else Object.DestroyImmediate(meshObject);
+            GeneratedObjects.Destroy(meshObject);
+        }
+
+        for (int i = 0; i < lodMeshes.Length; i++)
+        {
+            if (lodMeshes[i].mesh != null)
+            {
+                DestroyObject(lodMeshes[i].mesh);
+                lodMeshes[i].mesh = null;
+            }
+        }
+    }
+
+    public bool IsDestroyed
+    {
+        get { return destroyed; }
+    }
+
+    static void DestroyObject(Object target)
+    {
+        if (Application.isPlaying)
+        {
+            Object.Destroy(target);
+        }
+        else
+        {
+            Object.DestroyImmediate(target);
         }
     }
 }
 
 class LODMesh
 {
-    bool disposed;
     public Mesh mesh;
     public bool hasRequestedMesh;
     public bool hasMesh;
@@ -265,18 +309,9 @@ class LODMesh
             () => MeshGenerator.GenerateTerrainMesh(values, mask, meshSettings, level),
             meshDataObject =>
             {
-                if (disposed) return;
                 mesh = ((MeshData)meshDataObject).CreateMesh();
                 hasMesh = true;
                 onReceived();
             });
-    }
-
-    public void Dispose()
-    {
-        disposed = true;
-        if (mesh == null) return;
-        if (Application.isPlaying) Object.Destroy(mesh); else Object.DestroyImmediate(mesh);
-        mesh = null;
     }
 }

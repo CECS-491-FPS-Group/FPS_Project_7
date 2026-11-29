@@ -1,0 +1,162 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70f1710b13345ec47b193d715d0da4f7, type: 3}
+  m_Name: Tropical Vegetation
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationSet
+  prototypes:
+  - name: Palm
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 9efe6215c0ab8a842a06c51790245362, type: 2}
+    densityPerHectare: 12
+    minSpacing: 5
+    clusterScale: 60
+    clusterCoverage: 0.7
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 0.45}
+    slopeRange: {x: 0, y: 28}
+    minAboveWater: 0.6
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.2
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Jungle Tree
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 5fcfabdba33b72643bce2d7e74ef4e1c, type: 2}
+    densityPerHectare: 16
+    minSpacing: 6
+    clusterScale: 100
+    clusterCoverage: 0.7
+    clusterSoftness: 0.15
+    heightRange: {x: 0.15, y: 0.9}
+    slopeRange: {x: 0, y: 32}
+    minAboveWater: 2
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.3
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Pachira
+    kind: 1
+    prefab: {fileID: 5914498666155531010, guid: 809e7277cb7229a4980532dfc1ecdec2, type: 3}
+    variants:
+    - {fileID: 8317214393459639341, guid: 6baf5497729e1084ea92c80c836abb94, type: 3}
+    - {fileID: 5696615327326125432, guid: 65b74bdff0f56c54a9d7489898fc496e, type: 3}
+    - {fileID: 7764203761070468514, guid: 2c88d9254a1a2b44f88cbe8c9a68a722, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 10
+    minSpacing: 3
+    clusterScale: 70
+    clusterCoverage: 0.55
+    clusterSoftness: 0.15
+    heightRange: {x: 0.1, y: 0.85}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 1.5
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.9, y: 1.4}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 220
+  - name: Fern
+    kind: 1
+    prefab: {fileID: 3672987001092509097, guid: b68562b083b9d944abb5935a6dba67d4, type: 3}
+    variants:
+    - {fileID: 7483593970993932741, guid: 91454552d8678a84e962146496319ab6, type: 3}
+    - {fileID: 4381000239953167809, guid: 75318178093155346977a60ff3a26389, type: 3}
+    - {fileID: 3807711075401417548, guid: 65f21fa57e135454e856edea27153bd5, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 35
+    minSpacing: 1.2
+    clusterScale: 30
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0.12, y: 0.9}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 2
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 1, y: 1.6}
+    alignToGround: 0.5
+    randomTilt: 2
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 0
+    drawDistance: 110
+  - name: Boulder
+    kind: 2
+    prefab: {fileID: 5889121623907014664, guid: 42d7f5754be50f044a9ffa05aaeceabe, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 1.5
+    minSpacing: 7
+    clusterScale: 70
+    clusterCoverage: 0.35
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 1, y: 2.2}
+    alignToGround: 0
+    randomTilt: 12
+    sink: 0.35
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  grass:
+    enabled: 1
+    densityPerSquareMetre: 3.5
+    baseColour: {r: 0.16470589, g: 0.26666668, b: 0.07450981, a: 1}
+    tipColour: {r: 0.56078434, g: 0.7019608, b: 0.2901961, a: 1}
+    dryColour: {r: 0.65882355, g: 0.6392157, b: 0.3529412, a: 1}
+    dryAmount: 0.15
+    bladeHeight: {x: 0.3, y: 0.6}
+    bladeWidth: 0.05
+    heightRange: {x: 0.12, y: 0.85}
+    maxSlope: 30
+    minAboveWater: 2
+    roadClearance: 1
+    patchScale: 20
+    patchCoverage: 0.7
+    drawDistance: 70

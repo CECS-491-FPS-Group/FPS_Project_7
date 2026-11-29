@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4e49a46b7d24f0ea9b5b36f864efbcb, type: 3}
+  m_Name: City Structures
+  m_EditorClassIdentifier: Assembly-CSharp::StructureSettings
+  autoUpdate: 0
+  buildingPrefabs: []
+  buildingFootprintFill: 0.85
+  buildingScaleRange: {x: 0.6, y: 2.5}
+  faceNearestRoad: 1
+  buildingStyle: {fileID: 11400000, guid: d52b1dba7c7054c4b8e5657b4cd82333, type: 2}
+  proceduralShare: 1
+  bridgeStart: {fileID: 3711121649324795615, guid: 4d6fb99d4a93e7644ae4887a69ba493d, type: 3}
+  bridgeMiddle: {fileID: 1442880585691255208, guid: a1dded8703fb1a6499a382e718953393, type: 3}
+  bridgeEnd: {fileID: 1082692261080640350, guid: 434f215cfb91d9e47aba98314a6ed5f6, type: 3}
+  bridgeMiddleLength: 8
+  bridgePivotOffset: 0
