@@ -523,18 +523,34 @@ namespace FishNet.Object
              *
              * While a hashset is being used, which would make this impossible, for future sake if we
              * switch to a list this scenario is here. */
-            if (option.FastContains(GetNetworkObjectOption.RuntimeNested))
+            /* These collections are returned to FishNet's collection cache
+             * during teardown. Scene unloading can therefore make them null
+             * before another NetworkObject finishes recursive cleanup. */
+            if (option.FastContains(GetNetworkObjectOption.RuntimeNested) &&
+                RuntimeChildNetworkBehaviours != null)
             {
                 foreach (NetworkBehaviour nb in RuntimeChildNetworkBehaviours)
+                {
+                    if (nb == null || nb.NetworkObject == null)
+                        continue;
+
                     cache.Add(nb.NetworkObject);
+                }
 
                 includesNested = true;
             }
 
 
-            if (option.FastContains(GetNetworkObjectOption.InitializedNested))
+            if (option.FastContains(GetNetworkObjectOption.InitializedNested) &&
+                InitializedNestedNetworkObjects != null)
             {
-                cache.AddRangeUnique(InitializedNestedNetworkObjects);
+                foreach (NetworkObject nob in InitializedNestedNetworkObjects)
+                {
+                    if (nob == null || cache.Contains(nob))
+                        continue;
+
+                    cache.Add(nob);
+                }
 
                 includesNested = true;
             }
@@ -549,7 +565,11 @@ namespace FishNet.Object
                 int count = cache.Count;
                 for (int i = 0; i < count; i++)
                 {
-                    List<NetworkObject> recursiveCache = cache[i].GetNetworkObjects(option);
+                    NetworkObject nestedObject = cache[i];
+                    if (nestedObject == null)
+                        continue;
+
+                    List<NetworkObject> recursiveCache = nestedObject.GetNetworkObjects(option);
                     cache.AddRangeUnique(recursiveCache);
                     CollectionCaches<NetworkObject>.Store(recursiveCache);
                 }
