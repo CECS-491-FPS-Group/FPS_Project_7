@@ -550,27 +550,17 @@ public class TerrainGenerator : MonoBehaviour
     {
         surface = default;
         if (!IsGenerated || !IsColliderReadyAt(worldPosition)) return false;
-        Collider[] colliders = GetComponentsInChildren<Collider>();
-        float high = float.NegativeInfinity, low = float.PositiveInfinity;
-        foreach (Collider collider in colliders)
-        {
-            if (!collider.enabled || collider.isTrigger || !collider.gameObject.activeInHierarchy) continue;
-            high = Mathf.Max(high, collider.bounds.max.y);
-            low = Mathf.Min(low, collider.bounds.min.y);
-        }
-        if (float.IsInfinity(high) || float.IsInfinity(low)) return false;
-        Ray ray = new Ray(new Vector3(worldPosition.x, high + 1f, worldPosition.z), Vector3.down);
+        const float top = 10000f;
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(worldPosition.x, top, worldPosition.z), Vector3.down, top * 2f,
+            Physics.AllLayers, QueryTriggerInteraction.Ignore);
         float nearest = float.PositiveInfinity;
         VegetationSpawner vegetation = GetComponent<VegetationSpawner>();
-        foreach (Collider collider in colliders)
+        foreach (RaycastHit hit in hits)
         {
-            if (!collider.enabled || collider.isTrigger || !collider.gameObject.activeInHierarchy) continue;
-            if (vegetation != null && vegetation.IsUnwalkable(collider)) continue;
-            if (collider.Raycast(ray, out RaycastHit hit, high - low + 2f) && hit.distance < nearest)
-            {
-                surface = hit;
-                nearest = hit.distance;
-            }
+            if (hit.distance >= nearest || !hit.collider.transform.IsChildOf(transform)) continue;
+            if (vegetation != null && vegetation.IsUnwalkable(hit.collider)) continue;
+            surface = hit;
+            nearest = hit.distance;
         }
         return !float.IsInfinity(nearest) && surface.point.y > SeaLevel + 0.05f;
     }

@@ -136,8 +136,9 @@ public static class TerrainIntegrationChecks
             obstacle.transform.position = first + Vector3.up;
             Physics.SyncTransforms();
             Require((bool)place.Invoke(spawner, args) && Vector3.Distance((Vector3)args[0], first) > 3f, "placement avoids occupied capsule and finds another candidate");
-            obstacle.transform.position = new Vector3(first.x, 0, first.z);
-            block.size = new Vector3(100, 500, 100);
+            Vector2 centre = terrain.ActiveWorldSettings.WorldCentre(terrain.MeshWorldSize);
+            obstacle.transform.position = new Vector3(centre.x, 0, centre.y);
+            block.size = new Vector3(terrain.WorldSize + 100, 500, terrain.WorldSize + 100);
             Physics.SyncTransforms();
             Require(!(bool)place.Invoke(spawner, args), "fully obstructed spawn area waits instead of spawning inside collision");
             obstacle.SetActive(false);
