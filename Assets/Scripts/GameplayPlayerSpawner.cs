@@ -237,9 +237,9 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         float halfHeight = Mathf.Max(controller.height * Mathf.Abs(scale.y) * 0.5f,
             controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)));
         float feetOffset = halfHeight - controller.center.y * scale.y;
-        Vector2 centre = _terrain.worldSettings.WorldCentre(_terrain.MeshWorldSize);
+        Vector2 centre = _terrain.ActiveWorldSettings.WorldCentre(_terrain.MeshWorldSize);
 
-        foreach (Vector2 offset in SpawnOffsets)
+        foreach (Vector2 offset in SpawnCandidates())
         {
             Vector3 candidate = new Vector3(centre.x + offset.x, 0f, centre.y + offset.y);
             bool separated = true;
@@ -270,6 +270,22 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         }
 
         return false;
+    }
+
+    // Generated maps can put cliffs, water or buildings at the centre, so the fixed spots are followed by rings out to the edge.
+    private IEnumerable<Vector2> SpawnCandidates()
+    {
+        foreach (Vector2 offset in SpawnOffsets) yield return offset;
+        float reach = _terrain.WorldSize * 0.5f - 12f;
+        for (float radius = 18f; radius <= reach; radius += 8f)
+        {
+            int count = Mathf.Max(12, Mathf.RoundToInt(2f * Mathf.PI * radius / 10f));
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (i + radius * 0.13f) * 2f * Mathf.PI / count;
+                yield return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            }
+        }
     }
 
     public void ReturnToLobby()

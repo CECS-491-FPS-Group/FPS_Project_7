@@ -35,7 +35,7 @@ The scene's own `generateOnStart` seed is turned off by `MapNetworkSync`, so a s
 
 ### In the game scene
 
-`RoundImplementation` has `MapNetworkSync`, `VegetationSpawner` and `ClimateAtmosphere` on its `TerrainGenerator`, added by `Tools > Map > Network > Set Up Game Scene For Match Maps` (safe to run again). The scene is loaded once per match, so every match starts with a fresh map. `GameplayPlayerSpawner` already waits for each client's terrain-ready message and checks its seed against the server's before spawning, so players only spawn once they have built the match map. `TerrainGenerator.TryGetDrySurface`, used for spawns and pickups, ignores trees, so nothing is placed on a tree top.
+`RoundImplementation` has `MapNetworkSync`, `VegetationSpawner` and `ClimateAtmosphere` on its `TerrainGenerator`, added by `Tools > Map > Network > Set Up Game Scene For Match Maps` (safe to run again). The scene is loaded once per match, so every match starts with a fresh map. `GameplayPlayerSpawner` already waits for each client's terrain-ready message and checks its seed against the server's before spawning, so players only spawn once they have built the match map. Its fixed spawn spots near the centre come first; on maps where the centre is a cliff, water or a building it searches outward in rings to the edge. `TerrainGenerator.TryGetDrySurface`, used for spawns and pickups, ignores trees, so nothing is placed on a tree top.
 
 ## Making sure every map is playable
 
