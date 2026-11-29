@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3df78e3e0f0eb341964a72a985899df, type: 3}
+  m_Name: Arctic Surface
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
+  layers:
+  - name: snow_02
+    albedo: {fileID: 2800000, guid: bd7d50337defc9f4dadbc8f8f3b1bc38, type: 3}
+    normal: {fileID: 2800000, guid: 584badd88c0bb1942bdc5e4ddcf88ebb, type: 3}
+    arm: {fileID: 2800000, guid: 27c57d5b0747d5a478c4183ef371c228, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3.5
+    smoothness: 1.15
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 38
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.5
+    strength: 1
+  - name: snow_03
+    albedo: {fileID: 2800000, guid: c18b7b1e521dd394b8978fc8a465957a, type: 3}
+    normal: {fileID: 2800000, guid: 3a544088475ccd04ca9bf5739bd935df, type: 3}
+    arm: {fileID: 2800000, guid: 333af7fbe11b5d843ac49973c7c1d8bd, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 34
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.25
+    patchScale: 35
+    noiseBreakup: 0.35
+    strength: 1.3
+  - name: quarry_wall
+    albedo: {fileID: 2800000, guid: c8351bd2a0e8ff946b2db65acc3b930d, type: 3}
+    normal: {fileID: 2800000, guid: 55731c8eb2d8afa4a92868c05200c3bb, type: 3}
+    arm: {fileID: 2800000, guid: cb0dbe22bbe0963498d46dc4f72c5d0e, type: 3}
+    tint: {r: 0.86, g: 0.9, b: 0.98, a: 1}
+    tileSize: 7
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 32
+    slopeEnd: 90
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.5
+    strength: 2
+  - name: Ice002
+    albedo: {fileID: 2800000, guid: 2a69b249b32f3c947937576d3d7c18d9, type: 3}
+    normal: {fileID: 2800000, guid: 1cc168f8b3c581544bb603a586932a5d, type: 3}
+    arm: {fileID: 2800000, guid: 6ba9b6397c648344582a1b90baaf17e9, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3.5
+    smoothness: 1.3
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 1
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 2
+  roadLayer: 1
+  roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
+  roadTintStrength: 0.2
+  roadEdge: {x: 0.45, y: 0.8}
+  heightBlendDepth: 0.15
+  macroScale: 180
+  macroStrength: 0.08
+  wetBand: 0.6
+  wetness: 0.2

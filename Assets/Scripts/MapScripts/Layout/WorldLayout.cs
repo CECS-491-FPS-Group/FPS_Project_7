@@ -18,7 +18,7 @@ public struct BridgeSpan
 }
 
 /// <summary>Global structure derived from the world seed: points of interest, the road network connecting them, and the building pads beside those roads.</summary>
-public sealed class WorldLayout
+public sealed partial class WorldLayout
 {
     public readonly Vector2[] PointsOfInterest;
     public readonly RoadNetwork Roads;
@@ -76,9 +76,16 @@ public sealed class WorldLayout
         DeterministicRandom rng = new DeterministicRandom(DeterministicRandom.Hash((uint)seed, 0x4C41594Fu, 0u, 0u));
         float shoreHeight = seaLevel + settings.shoreClearance;
 
-        Vector2[] pois = PlacePointsOfInterest(ref rng, worldBounds, field, settings, shoreHeight);
-        RoadNetwork roads = BuildRoads(ref rng, pois, worldBounds, field, settings, seaLevel);
-        BuildingPlot[] plots = PlacePlots(ref rng, pois, roads, field, settings, shoreHeight);
+        bool grid = settings.roadLayout == RoadLayoutMode.Grid;
+        List<int> gridFrom = null;
+        List<int> gridTo = null;
+        Vector2[] pois = grid
+            ? PlaceGrid(ref rng, worldBounds, field, settings, shoreHeight, out gridFrom, out gridTo)
+            : PlacePointsOfInterest(ref rng, worldBounds, field, settings, shoreHeight);
+        RoadNetwork roads = BuildRoads(ref rng, pois, worldBounds, field, settings, seaLevel, gridFrom, gridTo);
+        BuildingPlot[] plots = grid
+            ? PlacePlotsAlongRoads(ref rng, pois.Length, roads, field, settings, shoreHeight)
+            : PlacePlots(ref rng, pois, roads, field, settings, shoreHeight);
         BridgeSpan[] bridges = CollectBridges(roads);
 
         return new WorldLayout(pois, roads, plots, bridges, worldBounds, seaLevel);
@@ -155,7 +162,7 @@ public sealed class WorldLayout
     }
 
     static RoadNetwork BuildRoads(ref DeterministicRandom rng, Vector2[] pois, Rect worldBounds, TerrainHeightField field,
-        LayoutSettings settings, float seaLevel)
+        LayoutSettings settings, float seaLevel, List<int> presetFrom, List<int> presetTo)
     {
         List<Vector3> points = new List<Vector3>();
         List<bool> bridgePoints = new List<bool>();
@@ -166,9 +173,12 @@ public sealed class WorldLayout
 
         if (pois.Length >= 2)
         {
-            List<int> edgeFrom = new List<int>();
-            List<int> edgeTo = new List<int>();
-            BuildRoadGraph(pois, settings.extraRoadLinks, edgeFrom, edgeTo);
+            List<int> edgeFrom = presetFrom ?? new List<int>();
+            List<int> edgeTo = presetTo ?? new List<int>();
+            if (presetFrom == null)
+            {
+                BuildRoadGraph(pois, settings.extraRoadLinks, edgeFrom, edgeTo);
+            }
 
             for (int e = 0; e < edgeFrom.Count; e++)
             {

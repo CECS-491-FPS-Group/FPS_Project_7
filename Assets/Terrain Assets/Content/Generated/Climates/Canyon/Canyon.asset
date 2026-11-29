@@ -1,0 +1,148 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 016f8327bc397384c9c2f621d960ef29, type: 3}
+  m_Name: Canyon
+  m_EditorClassIdentifier: Assembly-CSharp::ClimateProfile
+  id: canyon
+  displayName: Canyon
+  description: Layered red sandstone mesas, terraced cliffs and dry washes under
+    a low warm sun.
+  uiColour: {r: 0.70980394, g: 0.3764706, b: 0.22745098, a: 1}
+  selectable: 1
+  randomWeight: 1
+  ranges:
+  - param: 0
+    min: 120
+    max: 180
+  - param: 1
+    min: 4
+    max: 5
+  - param: 2
+    min: 0.38
+    max: 0.48
+  - param: 3
+    min: 2.2
+    max: 2.8
+  - param: 4
+    min: 60
+    max: 100
+  - param: 5
+    min: 0.1
+    max: 0.3
+  - param: 6
+    min: 20
+    max: 60
+  - param: 7
+    min: 3
+    max: 6
+  - param: 8
+    min: 0.6
+    max: 0.88
+  - param: 9
+    min: 0
+    max: 0
+  - param: 10
+    min: 0.55
+    max: 0.68
+  - param: 11
+    min: 5
+    max: 7
+  - param: 12
+    min: 1
+    max: 2
+  - param: 13
+    min: 0.1
+    max: 0.2
+  - param: 14
+    min: 3
+    max: 6
+  - param: 15
+    min: 0.6
+    max: 1.2
+  - param: 16
+    min: 0.7
+    max: 1.3
+  - param: 17
+    min: 0.8
+    max: 1.4
+  - param: 18
+    min: 0.4
+    max: 0.9
+  heightCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0.9
+      outSlope: 0.9
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.5
+      value: 0.45
+      inSlope: 1
+      outSlope: 1
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1.1
+      outSlope: 1.1
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  layout: {fileID: 11400000, guid: 98029b08cc46b7f4794fb54c4134349d, type: 2}
+  structures: {fileID: 11400000, guid: 214b3e3a2ae0bb24b8ecca125e5f2355, type: 2}
+  surface: {fileID: 11400000, guid: 7034440e8b1c2de48be1bf52b4adb73c, type: 2}
+  roadMaterial: {fileID: 2100000, guid: 946bfa755f69bf244891537f76df5733, type: 2}
+  bridgeMaterial: {fileID: 0}
+  waterStyle: 0
+  waterMaterial: {fileID: 0}
+  vegetation: {fileID: 11400000, guid: d3f2459afb9d3dd4dad8c922e371c6a2, type: 2}
+  atmosphere:
+    sunColour: {r: 1, g: 0.8509804, b: 0.65882355, a: 1}
+    sunIntensity: 1.6
+    sunElevation: 18
+    sunAzimuth: 305.94727
+    shadowStrength: 0.9
+    skyCubemap: {fileID: 8900000, guid: 19c9c6aa17cb67345a5f17275b2dc728, type: 3}
+    skyRotation: 0
+    skyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    skyGroundColour: {r: 0.37, g: 0.35, b: 0.34, a: 1}
+    atmosphereThickness: 1
+    skyExposure: 1.5821583
+    ambientIntensity: 1
+    useTrilightAmbient: 1
+    ambientSky: {r: 0.28250074, g: 0.62578106, b: 1.0438851, a: 2.5314534}
+    ambientEquator: {r: 1.7797238, g: 2.3161762, b: 2.5563543, a: 2.5314534}
+    ambientGround: {r: 0.6229033, g: 0.8106617, b: 0.894724, a: 0.8860087}
+    fog: 1
+    fogColour: {r: 0.8509804, g: 0.7019608, b: 0.5803922, a: 1}
+    fogDensity: 0.0013
+    postExposure: 0
+    contrast: 12
+    saturation: 8
+    temperature: 12
+    colourFilter: {r: 1, g: 1, b: 1, a: 1}
+    bloomIntensity: 0.25
+    vignette: 0.18
+    windStrength: 0.45

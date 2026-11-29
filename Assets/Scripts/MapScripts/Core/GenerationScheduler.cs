@@ -5,10 +5,7 @@ using System.Threading;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
-/// <summary>
-/// Bounded worker pool for terrain generation work. Replaces the one-OS-thread-per-request
-/// model, which spawned ~100 threads when a whole bounded world was requested in one frame.
-/// </summary>
+/// <summary>Bounded worker pool for terrain generation work.</summary>
 public static class GenerationScheduler
 {
     struct WorkItem
@@ -33,7 +30,7 @@ public static class GenerationScheduler
     static int outstanding;
     static int workerCount = 1;
 
-    /// <summary>Milliseconds of callbacks to run per frame. Zero drains the queue completely.</summary>
+    /// <summary>Milliseconds of callbacks to run per frame.</summary>
     public static float MaxPumpMillisecondsPerFrame = 0f;
 
     public static int Outstanding
@@ -41,8 +38,21 @@ public static class GenerationScheduler
         get { return Volatile.Read(ref outstanding); }
     }
 
+    /// <summary>When true, Request runs the job and its callback immediately on the calling thread. Editor tools set this to build a whole world without play mode.</summary>
+    public static bool RunSynchronously;
+
     public static void Request(Func<object> generate, Action<object> callback)
     {
+        if (RunSynchronously)
+        {
+            object immediate = generate();
+            if (immediate != null)
+            {
+                callback(immediate);
+            }
+            return;
+        }
+
         EnsureStarted();
         Interlocked.Increment(ref outstanding);
 

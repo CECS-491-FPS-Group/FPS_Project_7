@@ -1,0 +1,119 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3df78e3e0f0eb341964a72a985899df, type: 3}
+  m_Name: Canyon Surface
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
+  layers:
+  - name: red_sand
+    albedo: {fileID: 2800000, guid: 3e0c9fb82aaaa6e4caad40dcb0edc4de, type: 3}
+    normal: {fileID: 2800000, guid: b91526e3d074d6e43af2019ef1787e23, type: 3}
+    arm: {fileID: 2800000, guid: 199b6269419da564d8c8556f1089fc6e, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 4
+    smoothness: 0.5
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 20
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.4
+    strength: 1
+  - name: red_mud_stones
+    albedo: {fileID: 2800000, guid: 6c254506296c7ba41a011384582f5cc8, type: 3}
+    normal: {fileID: 2800000, guid: ed62028fecc9c2f479585b0d940cf519, type: 3}
+    arm: {fileID: 2800000, guid: 8d6dff8df6bc04c48959bf84a301969f, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.8
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 10
+    slopeEnd: 32
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1.1
+  - name: dry_ground_01
+    albedo: {fileID: 2800000, guid: 05c9c3a1501fa8c4789485f1bb47913c, type: 3}
+    normal: {fileID: 2800000, guid: adff4eda7c5078a4795a384b2b6b2844, type: 3}
+    arm: {fileID: 2800000, guid: f993c84998b84b14caaf17987ea01d6d, type: 3}
+    tint: {r: 1, g: 0.85, b: 0.75, a: 1}
+    tileSize: 5
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 18
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 0.2
+    patchScale: 40
+    noiseBreakup: 0.35
+    strength: 1.2
+  - name: rock_boulder_cracked
+    albedo: {fileID: 2800000, guid: d3c99ba611a467f47b920955910b7c7d, type: 3}
+    normal: {fileID: 2800000, guid: c9e9d276422e7f8448de054c0e80554e, type: 3}
+    arm: {fileID: 2800000, guid: 4928b65c627f78448a6328339bdaaebb, type: 3}
+    tint: {r: 1.05, g: 0.82, b: 0.7, a: 1}
+    tileSize: 3.5
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 24
+    slopeEnd: 40
+    slopeBlend: 4
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1.5
+  - name: cliff_side
+    albedo: {fileID: 2800000, guid: 74b68c12db446a5438edcfba8325ff0e, type: 3}
+    normal: {fileID: 2800000, guid: 7e10a588d8e48fe42b3aff48f4b50d7a, type: 3}
+    arm: {fileID: 2800000, guid: 45630a874bac76b42be79ccdc6782036, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 7
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 32
+    slopeEnd: 90
+    slopeBlend: 4
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.3
+    strength: 2.2
+  roadLayer: 1
+  roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
+  roadTintStrength: 0.2
+  roadEdge: {x: 0.45, y: 0.8}
+  heightBlendDepth: 0.15
+  macroScale: 200
+  macroStrength: 0.14
+  wetBand: 1.2
+  wetness: 0.55

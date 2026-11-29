@@ -1,0 +1,157 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3df78e3e0f0eb341964a72a985899df, type: 3}
+  m_Name: Mountains Surface
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainSurfaceSet
+  layers:
+  - name: forrest_ground_01
+    albedo: {fileID: 2800000, guid: e6fdeebd19d0cda419bf76ce94788478, type: 3}
+    normal: {fileID: 2800000, guid: 57cfd68ce7b13234ea46e1908cc777f7, type: 3}
+    arm: {fileID: 2800000, guid: 3daf448ab6854b3418e7df312154f2de, type: 3}
+    tint: {r: 0.85, g: 0.88, b: 0.8, a: 1}
+    tileSize: 2.8
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 0.42
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 32
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1
+  - name: sparse_grass
+    albedo: {fileID: 2800000, guid: d95faff2b9987e94b9a17b5c8e8268f6, type: 3}
+    normal: {fileID: 2800000, guid: ba35691cbc42c0d4d9b7590892c08df2, type: 3}
+    arm: {fileID: 2800000, guid: e098ff431664d9b479e855c3d9fc5105, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.8
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0.3
+    heightEnd: 0.7
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 28
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1.1
+  - name: aerial_grass_rock
+    albedo: {fileID: 2800000, guid: ffa5ad43b462a3840934285b4b56b16e, type: 3}
+    normal: {fileID: 2800000, guid: 358976b01a7479e478ac33e33715fd44, type: 3}
+    arm: {fileID: 2800000, guid: b34213912c36354488f230f815eab22b, type: 3}
+    tint: {r: 0.82, g: 0.84, b: 0.8, a: 1}
+    tileSize: 16
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 22
+    slopeEnd: 31
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 1.4
+  - name: quarry_wall
+    albedo: {fileID: 2800000, guid: c8351bd2a0e8ff946b2db65acc3b930d, type: 3}
+    normal: {fileID: 2800000, guid: 55731c8eb2d8afa4a92868c05200c3bb, type: 3}
+    arm: {fileID: 2800000, guid: cb0dbe22bbe0963498d46dc4f72c5d0e, type: 3}
+    tint: {r: 1.05, g: 1.05, b: 1.08, a: 1}
+    tileSize: 9
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 31
+    slopeEnd: 90
+    slopeBlend: 5
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.45
+    strength: 2
+  - name: snow_02
+    albedo: {fileID: 2800000, guid: bd7d50337defc9f4dadbc8f8f3b1bc38, type: 3}
+    normal: {fileID: 2800000, guid: 584badd88c0bb1942bdc5e4ddcf88ebb, type: 3}
+    arm: {fileID: 2800000, guid: 27c57d5b0747d5a478c4183ef371c228, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 3.5
+    smoothness: 1.1
+    normalStrength: 1
+    heightStart: 0.68
+    heightEnd: 1
+    heightBlend: 0.05
+    slopeStart: 0
+    slopeEnd: 44
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.6
+    strength: 2.4
+  - name: mud_forest
+    albedo: {fileID: 2800000, guid: 0cebfa1d1c9560e4c9bcb80fc2865b25, type: 3}
+    normal: {fileID: 2800000, guid: c64316ec81ea55344906dbb4a9254522, type: 3}
+    arm: {fileID: 2800000, guid: 44da962286a78204fb0c29a01902da4e, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 2.4
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 1.2
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 2
+  - name: gray_rocks
+    albedo: {fileID: 2800000, guid: c29257c2a7f6a3f4da160f114e44bc23, type: 3}
+    normal: {fileID: 2800000, guid: 25fdb7ee65382d34c9c7e42dbd592505, type: 3}
+    arm: {fileID: 2800000, guid: ebd23899ca74e144ea0c90a1729727a1, type: 3}
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    tileSize: 5
+    smoothness: 0.38
+    normalStrength: 1
+    heightStart: 0
+    heightEnd: 1
+    heightBlend: 0.06
+    slopeStart: 0
+    slopeEnd: 90
+    slopeBlend: 6
+    shoreBand: 0
+    patchCoverage: 1
+    patchScale: 25
+    noiseBreakup: 0.35
+    strength: 0
+  roadLayer: 6
+  roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
+  roadTintStrength: 0.2
+  roadEdge: {x: 0.45, y: 0.8}
+  heightBlendDepth: 0.15
+  macroScale: 200
+  macroStrength: 0.16
+  wetBand: 1.2
+  wetness: 0.55

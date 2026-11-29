@@ -1,0 +1,156 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 016f8327bc397384c9c2f621d960ef29, type: 3}
+  m_Name: Hillside
+  m_EditorClassIdentifier: Assembly-CSharp::ClimateProfile
+  id: hillside
+  displayName: Hillside
+  description: Rolling green hills, meadows and lakes with scattered groves and farmhouses.
+  uiColour: {r: 0.43529412, g: 0.6039216, b: 0.27058825, a: 1}
+  selectable: 1
+  randomWeight: 1
+  ranges:
+  - param: 0
+    min: 100
+    max: 150
+  - param: 1
+    min: 4
+    max: 5
+  - param: 2
+    min: 0.3
+    max: 0.42
+  - param: 3
+    min: 2.6
+    max: 3.2
+  - param: 4
+    min: 45
+    max: 60
+  - param: 5
+    min: 0
+    max: 0.15
+  - param: 6
+    min: 0
+    max: 30
+  - param: 7
+    min: 0
+    max: 0
+  - param: 8
+    min: 0
+    max: 0
+  - param: 9
+    min: 4
+    max: 8
+  - param: 10
+    min: 0.5
+    max: 0.62
+  - param: 11
+    min: 7
+    max: 9
+  - param: 12
+    min: 1
+    max: 3
+  - param: 13
+    min: 0.12
+    max: 0.22
+  - param: 14
+    min: 4
+    max: 8
+  - param: 15
+    min: 0.7
+    max: 1.3
+  - param: 16
+    min: 0.7
+    max: 1.3
+  - param: 17
+    min: 0.7
+    max: 1.3
+  - param: 18
+    min: 0.8
+    max: 1.2
+  heightCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 3.5
+      outSlope: 3.5
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.12
+      value: 0.42
+      inSlope: 2.01
+      outSlope: 2.01
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.62
+      value: 0.68
+      inSlope: 0.6810527
+      outSlope: 0.6810527
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0.84210527
+      outSlope: 0.84210527
+      tangentMode: 35
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  layout: {fileID: 11400000, guid: fe40d2ff01fe8864599c242ec2aabb15, type: 2}
+  structures: {fileID: 11400000, guid: 6a68f1e78851c534392558708873caf1, type: 2}
+  surface: {fileID: 11400000, guid: 1b42e49c7695305428b5179ec417ff04, type: 2}
+  roadMaterial: {fileID: 2100000, guid: 6c3674638f07c6845a5ff8c060bd9cab, type: 2}
+  bridgeMaterial: {fileID: 0}
+  waterStyle: 1
+  waterMaterial: {fileID: 2100000, guid: df7b0c4f459231549a12a0d0759eddbe, type: 2}
+  vegetation: {fileID: 11400000, guid: d22ed6d37234fdd4dbd972c7b015be08, type: 2}
+  atmosphere:
+    sunColour: {r: 1, g: 0.94509804, b: 0.8627451, a: 1}
+    sunIntensity: 1.7
+    sunElevation: 47.90039
+    sunAzimuth: 304.18945
+    shadowStrength: 0.9
+    skyCubemap: {fileID: 8900000, guid: 029dca4703811d24ea0a13a03b031718, type: 3}
+    skyRotation: 0
+    skyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    skyGroundColour: {r: 0.37, g: 0.35, b: 0.34, a: 1}
+    atmosphereThickness: 1
+    skyExposure: 1.0154401
+    ambientIntensity: 1
+    useTrilightAmbient: 1
+    ambientSky: {r: 0.5411451, g: 0.6498802, b: 0.9995999, a: 1.6247042}
+    ambientEquator: {r: 0.5891421, g: 0.6688797, b: 0.8810219, a: 1.6247042}
+    ambientGround: {r: 0.20619972, g: 0.23410788, b: 0.30835766, a: 0.5686465}
+    fog: 1
+    fogColour: {r: 0.6627451, g: 0.7372549, b: 0.79607844, a: 1}
+    fogDensity: 0.0012
+    postExposure: 0
+    contrast: 10
+    saturation: 5
+    temperature: 0
+    colourFilter: {r: 1, g: 1, b: 1, a: 1}
+    bloomIntensity: 0.25
+    vignette: 0.18
+    windStrength: 0.6

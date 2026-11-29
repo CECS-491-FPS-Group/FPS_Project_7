@@ -1,5 +1,7 @@
 ﻿using UnityEngine;
 
+/// <summary>Editor-time preview of a single chunk as noise, mesh, falloff or surface mask.</summary>
+
 public class MapPreview : MonoBehaviour {
 
 	public Renderer textureRender;
