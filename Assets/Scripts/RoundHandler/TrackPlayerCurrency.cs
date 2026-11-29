@@ -106,6 +106,26 @@ public class TrackPlayerCurrency : MonoBehaviour
         SendBalance(connection, playerToken);
     }
 
+    public bool MigrationReady => _listening;
+
+    public MatchMigrationState.Balance[] CaptureMigrationBalances()
+    {
+        var balances = new List<MatchMigrationState.Balance>();
+        foreach (var pair in _balances)
+            balances.Add(new MatchMigrationState.Balance { Token = pair.Key, Amount = pair.Value });
+        return balances.ToArray();
+    }
+
+    public void RestoreMigrationBalances(MatchMigrationState.Balance[] balances)
+    {
+        if (!_listening || !_networkManager.IsServerStarted || balances == null) return;
+        _balances.Clear();
+        foreach (var item in balances)
+            if (!string.IsNullOrWhiteSpace(item.Token)) _balances[item.Token] = Math.Max(0, item.Amount);
+        foreach (NetworkConnection connection in _networkManager.ServerManager.Clients.Values)
+            Subscribe(connection);
+    }
+
     public bool RequestLocalBalance()
     {
         if (!_listening || !_networkManager.IsClientStarted ||

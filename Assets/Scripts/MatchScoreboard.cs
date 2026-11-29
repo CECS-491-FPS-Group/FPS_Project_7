@@ -149,6 +149,33 @@ public sealed class MatchScoreboard : MonoBehaviour
         return false;
     }
 
+    public bool MigrationReady => _listening;
+
+    public MatchMigrationState.Score[] CaptureMigrationScores()
+    {
+        var rows = new List<MatchMigrationState.Score>();
+        foreach (var pair in _scores)
+            rows.Add(new MatchMigrationState.Score { Token = pair.Key, Row = pair.Value });
+        return rows.ToArray();
+    }
+
+    public void RestoreMigrationScores(MatchMigrationState.Score[] rows)
+    {
+        if (!_listening || !_manager.IsServerStarted || rows == null) return;
+        _scores.Clear();
+        foreach (var item in rows)
+        {
+            if (string.IsNullOrWhiteSpace(item.Token)) continue;
+            Row row = item.Row;
+            // Client IDs are allocated anew after migration. Keep the old name
+            // until the matching stable token reconnects.
+            row.ClientId = -1;
+            _scores[item.Token] = row;
+        }
+        foreach (NetworkConnection connection in _manager.ServerManager.Clients.Values) Register(connection);
+        Publish();
+    }
+
     private Snapshot CreateSnapshot()
     {
         var rows = new List<Row>(_scores.Values);

@@ -79,9 +79,59 @@ public sealed class MatchBoosts : MonoBehaviour
     }
     public string LocalText => LocalKind == Kind.None ? "" : $"Boost: {LocalKind}";
 
-    private void Update()
+    public bool MigrationReady => _manager != null;
+
+    public void CaptureMigrationBoosts(ref MatchMigrationState.Checkpoint state)
+    {
+        double now = Now;
+        var pickups = new List<Pickup>();
+        foreach (Pickup p in _pickups)
+        {
+            if (p.Expires <= now) continue;
+            Pickup copy = p;
+            copy.Expires -= now;
+            pickups.Add(copy);
+        }
+        var effects = new List<MatchMigrationState.BoostEffect>();
+        foreach (var pair in _effects)
+            if (pair.Value.Expires > now)
+                effects.Add(new MatchMigrationState.BoostEffect
+                { Token = pair.Key, Kind = pair.Value.Type, Remaining = pair.Value.Expires - now });
+        state.Pickups = pickups.ToArray();
+        state.Effects = effects.ToArray();
+        state.NextPickupId = _nextId;
+        state.NextPickupRemaining = Math.Max(0d, _nextSpawn - now);
+    }
+
+    public void RestoreMigrationBoosts(MatchMigrationState.Checkpoint state)
     {
         if (_manager == null || !_manager.IsServerStarted) return;
+        double now = Now;
+        _pickups.Clear();
+        _effects.Clear();
+        foreach (Pickup p in state.Pickups ?? Array.Empty<Pickup>())
+        {
+            if (p.Expires <= 0d) continue;
+            Pickup copy = p;
+            copy.Expires += now;
+            _pickups.Add(copy);
+        }
+        foreach (var e in state.Effects ?? Array.Empty<MatchMigrationState.BoostEffect>())
+            if (!string.IsNullOrWhiteSpace(e.Token) && e.Remaining > 0d)
+                _effects[e.Token] = new Effect { ClientId = -1, Type = e.Kind, Expires = now + e.Remaining };
+        _nextId = state.NextPickupId;
+        _nextSpawn = now + Math.Max(0d, state.NextPickupRemaining);
+        _nextSnapshot = 0d;
+        foreach (NetworkConnection connection in _manager.ServerManager.Clients.Values)
+        {
+            if (TryGetPlayerToken(connection, out string token))
+                OnServerIdentityRegistered(connection, token, true);
+        }
+    }
+
+    private void Update()
+    {
+        if (_manager == null || !_manager.IsServerStarted || LanHostMigrationManager.MatchRestorePending) return;
         bool inGame = _timer.timerIsRunning && _timer.currentState == RoundTimer.gameStates.GAME;
         if (!inGame)
         {

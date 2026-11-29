@@ -72,12 +72,18 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
     private bool _terrainRecoveryAttempted;
     private bool _returningToLobby;
     private double _nextStateSnapshotTime;
+    private float _nextSceneDiagnosticAt;
+    private string _lastSceneDiagnostic;
+
 
     private void Awake()
     {
         _networkManager = GetComponent<NetworkManager>();
         _identityManager = GetComponent<RejoinIdentityManager>();
         _networkManager.SceneManager.OnLoadEnd += OnSceneLoadEnd;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnUnitySceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneUnloaded += OnUnitySceneUnloaded;
+        Debug.Log("[SpawnDiagnostic] GameplayPlayerSpawner Awake.", this);
         _networkManager.SceneManager.OnClientPresenceChangeEnd += OnClientPresenceChangeEnd;
         _networkManager.SceneManager.OnClientLoadedStartScenes += OnClientLoadedStartScenes;
         _networkManager.ServerManager.OnRemoteConnectionState += OnRemoteConnectionState;
@@ -105,6 +111,8 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         if (_networkManager == null) return;
 
         _networkManager.SceneManager.OnLoadEnd -= OnSceneLoadEnd;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnUnitySceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= OnUnitySceneUnloaded;
         _networkManager.SceneManager.OnClientPresenceChangeEnd -= OnClientPresenceChangeEnd;
         _networkManager.SceneManager.OnClientLoadedStartScenes -= OnClientLoadedStartScenes;
         _networkManager.ServerManager.OnRemoteConnectionState -= OnRemoteConnectionState;
@@ -123,6 +131,7 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 
     private void Update()
     {
+        LogSpawnReadiness();
         if (_returningToLobby) return;
 
         if (_networkManager.IsServerStarted)
@@ -204,6 +213,49 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         {
             foreach (NetworkConnection connection in _networkManager.ServerManager.Clients.Values)
                 TrySpawnPlayer(connection, scene);
+        }
+    }
+
+    private void OnUnitySceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        Debug.Log($"[SpawnDiagnostic] Unity loaded scene={scene.name}, mode={mode}, handle={scene.handle}.", this);
+    }
+
+    private void OnUnitySceneUnloaded(Scene scene)
+    {
+        Debug.Log($"[SpawnDiagnostic] Unity unloaded scene={scene.name}, handle={scene.handle}.", this);
+    }
+
+    private void LogSpawnReadiness()
+    {
+        if (_networkManager == null || !_networkManager.IsClientStarted ||
+            Time.unscaledTime < _nextSceneDiagnosticAt) return;
+
+        _nextSceneDiagnosticAt = Time.unscaledTime + 2f;
+        Scene gameplay = UnityEngine.SceneManagement.SceneManager.GetSceneByName(GameplaySceneName);
+        var names = new System.Text.StringBuilder();
+        for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+        {
+            Scene loaded = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+            names.Append($" {loaded.name}(loaded={loaded.isLoaded},handle={loaded.handle})");
+        }
+
+        int terrainCount = 0;
+        if (gameplay.IsValid() && gameplay.isLoaded)
+        {
+            foreach (GameObject root in gameplay.GetRootGameObjects())
+                terrainCount += root.GetComponentsInChildren<TerrainGenerator>(true).Length;
+        }
+
+        string status = $"[SpawnDiagnostic] Scenes:{names}; " +
+            $"GameplayValid={gameplay.IsValid()}, GameplayLoaded={gameplay.isLoaded}, " +
+            $"TerrainCount={terrainCount}, CachedTerrain={(_terrain != null)}, " +
+            $"Generated={(_terrain != null && _terrain.IsGenerated)}, " +
+            $"Reported={_reportedTerrainReady}, ReturningToLobby={_returningToLobby}.";
+        if (status != _lastSceneDiagnostic)
+        {
+            Debug.Log(status, this);
+            _lastSceneDiagnostic = status;
         }
     }
 
@@ -366,7 +418,7 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 
     private void TrySpawnPlayer(NetworkConnection connection, Scene scene)
     {
-        if (_returningToLobby || !_networkManager.IsServerStarted || !connection.IsActive || !connection.IsAuthenticated ||
+        if (_returningToLobby || LanHostMigrationManager.MatchRestorePending || !_networkManager.IsServerStarted || !connection.IsActive || !connection.IsAuthenticated ||
             !connection.LoadedStartScenes(true) || !scene.IsValid() || !scene.isLoaded ||
             scene.name != GameplaySceneName || !connection.Scenes.Contains(scene)) return;
 
@@ -471,6 +523,51 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
     {
         CacheDisconnectedPlayerState(connection, playerToken);
         _playerTokens.Remove(connection);
+    }
+
+    public MatchMigrationState.Player[] CaptureMigrationPlayers()
+    {
+        if (!_networkManager.IsServerStarted) return System.Array.Empty<MatchMigrationState.Player>();
+        // Capture immediately for a graceful handoff, not just the previous tick.
+        _nextStateSnapshotTime = 0d;
+        SnapshotActivePlayerStates();
+        var result = new List<MatchMigrationState.Player>();
+        foreach (var pair in _cachedPlayerStates)
+        {
+            CachedPlayerState state = pair.Value;
+            result.Add(new MatchMigrationState.Player
+            {
+                Token = pair.Key, Position = state.Position, Rotation = state.Rotation,
+                HasHealth = state.HasHealthState, Health = state.HealthState,
+                HasWeapon = state.HasWeaponState, Weapon = state.WeaponState
+            });
+        }
+        return result.ToArray();
+    }
+
+    public void RestoreMigrationPlayers(MatchMigrationState.Checkpoint checkpoint)
+    {
+        if (!_networkManager.IsServerStarted || checkpoint.Players == null) return;
+        _cachedPlayerStates.Clear();
+        double now = _networkManager.TimeManager.TicksToTime(_networkManager.TimeManager.Tick);
+        double offset = now - checkpoint.CapturedAt;
+        foreach (var item in checkpoint.Players)
+        {
+            if (string.IsNullOrWhiteSpace(item.Token)) continue;
+            HitscanShooter.RejoinState weapon = item.Weapon;
+            // The replacement server has a different tick epoch.
+            if (weapon.IsReloading) weapon.ReloadDeadline += offset;
+            weapon.NextServerShotTime += offset;
+            weapon.NextSwitchTime += offset;
+            weapon.LastBloomTime += offset;
+            _cachedPlayerStates[item.Token] = new CachedPlayerState
+            {
+                Position = item.Position, Rotation = item.Rotation,
+                HasHealthState = item.HasHealth, HealthState = item.Health,
+                HasWeaponState = item.HasWeapon, WeaponState = weapon,
+                WaitingForRejoin = true, DisconnectedAt = Time.unscaledTimeAsDouble
+            };
+        }
     }
 
     private void SnapshotActivePlayerStates()
@@ -788,6 +885,8 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 
     private void OnSceneLoadEnd(SceneLoadEndEventArgs args)
     {
+        foreach (Scene loaded in args.LoadedScenes)
+            Debug.Log($"[SpawnDiagnostic] FishNet load end: scene={loaded.name}, loaded={loaded.isLoaded}, handle={loaded.handle}.", this);
         foreach (Scene scene in args.LoadedScenes)
         {
             if (scene.name != LobbySceneName) continue;

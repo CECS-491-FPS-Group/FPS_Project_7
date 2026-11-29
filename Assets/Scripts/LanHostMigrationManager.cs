@@ -40,6 +40,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         public int MaxPlayers;
         public bool IsListed;
         public ushort PreferredPort;
+        public MatchMigrationState.Checkpoint MatchState;
     }
 
     public struct GracefulMigrationPlan : IBroadcast
@@ -54,6 +55,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
         public int MaxPlayers;
         public bool IsListed;
         public ushort PreferredPort;
+        public MatchMigrationState.Checkpoint MatchState;
     }
 
     public static LanHostMigrationManager Instance { get; private set; }
@@ -133,6 +135,71 @@ public sealed class LanHostMigrationManager : MonoBehaviour
     private bool _migrationConnectAttemptInProgress;
     private bool _checkingOriginalHost;
     private bool _applicationQuitting;
+    private bool _matchRestorePending;
+    private bool _replacementGameplayReady;
+    private MatchMigrationState.Checkpoint _restoreCheckpoint;
+    private float _nextMatchCheckpointAt;
+    private float _matchRestoreTimeoutAt;
+    public static bool MatchRestorePending => Instance != null && Instance._matchRestorePending;
+
+    private bool TryGetMatchComponents(out RoundTimer timer, out MatchScoreboard scoreboard,
+        out TrackPlayerCurrency currency, out MatchBoosts boosts)
+    {
+        timer = null;
+        scoreboard = MatchScoreboard.Instance;
+        currency = TrackPlayerCurrency.instance;
+        boosts = MatchBoosts.Instance;
+        var scene = UnitySceneManager.GetSceneByName(GameplaySceneName);
+        if (!scene.IsValid() || !scene.isLoaded) return false;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            timer = root.GetComponentInChildren<RoundTimer>(true);
+            if (timer != null) break;
+        }
+        return timer != null && timer.MigrationReady &&
+            scoreboard != null && scoreboard.gameObject.scene == scene && scoreboard.MigrationReady &&
+            currency != null && currency.gameObject.scene == scene && currency.MigrationReady &&
+            boosts != null && boosts.gameObject.scene == scene && boosts.MigrationReady;
+    }
+
+    private MatchMigrationState.Checkpoint CaptureMatchCheckpoint()
+    {
+        if (_matchRestorePending) return _restoreCheckpoint;
+        var state = new MatchMigrationState.Checkpoint();
+        if (!TryGetMatchComponents(out RoundTimer timer, out MatchScoreboard scoreboard,
+            out TrackPlayerCurrency currency, out MatchBoosts boosts) ||
+            !timer.CaptureMigrationState(ref state)) return state;
+        state.Players = GetComponent<GameplayPlayerSpawner>().CaptureMigrationPlayers();
+        state.Scores = scoreboard.CaptureMigrationScores();
+        state.Balances = currency.CaptureMigrationBalances();
+        boosts.CaptureMigrationBoosts(ref state);
+        state.Valid = true;
+        return state;
+    }
+
+    private void TryApplyMatchCheckpoint()
+    {
+        if (!_matchRestorePending || !_networkManager.IsServerStarted) return;
+        if (Time.unscaledTime >= _matchRestoreTimeoutAt)
+        {
+            _matchRestorePending = false;
+            BeginMigrationFailure("The replacement gameplay scene could not initialize its match checkpoint.");
+            return;
+        }
+        if (!_replacementGameplayReady) return;
+        if (!TryGetMatchComponents(out RoundTimer timer, out MatchScoreboard scoreboard,
+            out TrackPlayerCurrency currency, out MatchBoosts boosts)) return;
+        GetComponent<GameplayPlayerSpawner>().RestoreMigrationPlayers(_restoreCheckpoint);
+        scoreboard.RestoreMigrationScores(_restoreCheckpoint.Scores);
+        currency.RestoreMigrationBalances(_restoreCheckpoint.Balances);
+        boosts.RestoreMigrationBoosts(_restoreCheckpoint);
+        timer.RestoreMigrationState(_restoreCheckpoint);
+        _matchRestorePending = false;
+        _restoreCheckpoint = default;
+        Debug.Log("[HostMigration] Match checkpoint applied on replacement server.", this);
+        PublishServerRoster();
+    }
+
 
     private void Awake()
     {
@@ -161,14 +228,13 @@ public sealed class LanHostMigrationManager : MonoBehaviour
 
     private void Update()
     {
+        TryApplyMatchCheckpoint();
         if (_networkManager != null &&
             _networkManager.IsServerStarted &&
             !string.IsNullOrEmpty(_serverSessionId) &&
             TryGetLoadedMigrationSceneName(out string sceneName) &&
-            !string.Equals(
-                sceneName,
-                _lastPublishedSceneName,
-                StringComparison.Ordinal))
+            (!string.Equals(sceneName, _lastPublishedSceneName, StringComparison.Ordinal) ||
+             (sceneName == GameplaySceneName && Time.unscaledTime >= _nextMatchCheckpointAt)))
         {
             PublishServerRoster();
         }
@@ -294,7 +360,8 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             RoomName = LocalLobbySession.RoomName,
             MaxPlayers = Mathf.Clamp(LocalLobbySession.MaxPlayers, 1, 16),
             IsListed = LocalLobbySession.IsListed,
-            PreferredPort = LocalLobbySession.Port
+            PreferredPort = LocalLobbySession.Port,
+            MatchState = CaptureMatchCheckpoint()
         };
 
         if (!TryValidatePlan(plan, out GracefulMigrationPlan safePlan))
@@ -357,7 +424,8 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             RoomName = _clientSnapshot.RoomName,
             MaxPlayers = _clientSnapshot.MaxPlayers,
             IsListed = _clientSnapshot.IsListed,
-            PreferredPort = _clientSnapshot.PreferredPort
+            PreferredPort = _clientSnapshot.PreferredPort,
+            MatchState = _clientSnapshot.MatchState
         };
 
         if (!TryValidatePlan(plan, out GracefulMigrationPlan safePlan))
@@ -636,6 +704,12 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             publisher = gameObject.AddComponent<LocalLobbyPublisher>();
         publisher.PrepareRoom(room);
 
+        _restoreCheckpoint = plan.MatchState;
+        _matchRestorePending = plan.ActiveSceneName == GameplaySceneName && plan.MatchState.Valid;
+        _replacementGameplayReady = false;
+        _matchRestoreTimeoutAt = Time.unscaledTime + migrationTimeoutSeconds;
+        if (plan.ActiveSceneName == GameplaySceneName && !_matchRestorePending)
+            Debug.LogWarning("[HostMigration] No gameplay checkpoint was received; match will start fresh.", this);
         _prepareServerFromMigrationPlan = true;
         _startingReplacementServer = true;
 
@@ -790,6 +864,7 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             "Starting the new host client.",
             this);
 
+        _replacementGameplayReady = loadedSceneName == GameplaySceneName;
         StartReplacementHostClient();
     }
 
@@ -1094,10 +1169,12 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             RoomName = LocalLobbySession.RoomName,
             MaxPlayers = Mathf.Clamp(LocalLobbySession.MaxPlayers, 1, 16),
             IsListed = LocalLobbySession.IsListed,
-            PreferredPort = LocalLobbySession.Port
+            PreferredPort = LocalLobbySession.Port,
+            MatchState = CaptureMatchCheckpoint()
         };
 
         _lastPublishedSceneName = snapshot.ActiveSceneName;
+        _nextMatchCheckpointAt = Time.unscaledTime + 0.5f;
 
         _networkManager.ServerManager.Broadcast(
             snapshot,
@@ -1139,11 +1216,20 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             return;
         }
 
+        // An early roster from the replacement server can arrive before its
+        // gameplay objects start. Keep a valid checkpoint for the same match.
+        if (sameSession && safeSnapshot.ActiveSceneName == GameplaySceneName &&
+            _clientSnapshot.ActiveSceneName == GameplaySceneName &&
+            !safeSnapshot.MatchState.Valid && _clientSnapshot.MatchState.Valid)
+            safeSnapshot.MatchState = _clientSnapshot.MatchState;
+        bool rosterChanged = !sameSession || _clientSnapshot.Generation != safeSnapshot.Generation ||
+            _clientSnapshot.ActiveSceneName != safeSnapshot.ActiveSceneName ||
+            _clientSnapshot.Players == null || _clientSnapshot.Players.Length != safeSnapshot.Players.Length;
         _clientSnapshot = safeSnapshot;
         ElectedSuccessorToken =
             FindSuccessorToken(safeSnapshot.Players);
 
-        Debug.Log(
+        if (rosterChanged) Debug.Log(
             $"[HostMigration] Roster received: " +
             $"session={ShortToken(safeSnapshot.SessionId)}, " +
             $"generation={safeSnapshot.Generation}, " +
@@ -1242,7 +1328,8 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             RoomName = roomName,
             MaxPlayers = snapshot.MaxPlayers,
             IsListed = snapshot.IsListed,
-            PreferredPort = snapshot.PreferredPort
+            PreferredPort = snapshot.PreferredPort,
+            MatchState = snapshot.ActiveSceneName == GameplaySceneName ? snapshot.MatchState : default
         };
         return true;
     }
@@ -1306,7 +1393,8 @@ public sealed class LanHostMigrationManager : MonoBehaviour
             RoomName = roomName,
             MaxPlayers = plan.MaxPlayers,
             IsListed = plan.IsListed,
-            PreferredPort = plan.PreferredPort
+            PreferredPort = plan.PreferredPort,
+            MatchState = plan.ActiveSceneName == GameplaySceneName ? plan.MatchState : default
         };
         return true;
     }
@@ -1465,6 +1553,10 @@ public sealed class LanHostMigrationManager : MonoBehaviour
 
     private void ClearServerState()
     {
+        _matchRestorePending = false;
+        _replacementGameplayReady = false;
+        _restoreCheckpoint = default;
+        _nextMatchCheckpointAt = 0f;
         _serverPlayers.Clear();
         _knownJoinOrders.Clear();
         _knownReadyStates.Clear();
@@ -1477,6 +1569,9 @@ public sealed class LanHostMigrationManager : MonoBehaviour
 
     private void ClearClientState()
     {
+        _matchRestorePending = false;
+        _replacementGameplayReady = false;
+        _restoreCheckpoint = default;
         _clientSnapshot = default;
         ElectedSuccessorToken = string.Empty;
         _pendingPlan = default;
