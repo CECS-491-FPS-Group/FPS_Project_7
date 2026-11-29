@@ -15,7 +15,7 @@ using UnityEngine;
 public class MapRatingSession : MonoBehaviour
 {
     public const int NotRated = 99;
-    const string RaterKey = "MapRatingSession.Rater";
+    public const string RaterKey = "MapRatingSession.Rater";
 
     public TerrainGenerator generator;
     [Tooltip("Climate id to rate, or empty to balance climates by showing whichever has the fewest ratings.")]
@@ -113,11 +113,17 @@ public class MapRatingSession : MonoBehaviour
         get { return climate != null && !string.IsNullOrEmpty(recipe.climateId); }
     }
 
+    /// <summary>True until the chosen map has finished generating. Ratings and new maps wait for it.</summary>
+    public bool IsBuilding
+    {
+        get { return HasMap && generator != null && !generator.IsGenerated; }
+    }
+
     public bool CanSubmit
     {
         get
         {
-            if (!HasMap || string.IsNullOrEmpty(Rater))
+            if (!HasMap || IsBuilding || string.IsNullOrEmpty(Rater))
             {
                 return false;
             }

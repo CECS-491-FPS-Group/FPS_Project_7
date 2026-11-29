@@ -36,6 +36,12 @@ public class FlyCamera : MonoBehaviour
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
+        // While a text box on the rating panel has focus, keys are typing, not flying.
+        if (GUIUtility.keyboardControl != 0)
+        {
+            return;
+        }
+
         Vector3 move = Vector3.zero;
         if (keyboard.wKey.isPressed) move += transform.forward;
         if (keyboard.sKey.isPressed) move -= transform.forward;

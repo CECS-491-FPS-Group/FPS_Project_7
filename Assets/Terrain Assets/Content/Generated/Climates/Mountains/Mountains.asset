@@ -21,7 +21,7 @@ MonoBehaviour:
   randomWeight: 1
   ranges:
   - param: 0
-    min: 150
+    min: 164
     max: 220
   - param: 1
     min: 5
@@ -37,7 +37,7 @@ MonoBehaviour:
     max: 115
   - param: 5
     min: 0.3
-    max: 0.55
+    max: 0.5
   - param: 6
     min: 35
     max: 80

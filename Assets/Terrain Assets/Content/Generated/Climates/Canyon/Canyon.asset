@@ -46,7 +46,7 @@ MonoBehaviour:
     max: 6
   - param: 8
     min: 0.6
-    max: 0.95
+    max: 0.88
   - param: 9
     min: 0
     max: 0

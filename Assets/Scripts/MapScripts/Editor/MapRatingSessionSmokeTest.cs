@@ -3,22 +3,26 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-/// <summary>Headless check of the runtime rating loop before the rating scene exists: enters play mode on MapTestScene, adds a
-/// MapRatingSession and MapRatingPanel to the map generator, rates two maps (overall score and per-parameter scores), confirms each
-/// rating reached the dataset file and the policy, then undoes them. Run with
-/// Unity.exe -batchmode -projectPath . -executeMethod MapRatingSessionSmokeTest.Run   (no -quit; the test exits on its own).</summary>
+/// <summary>Check of the rating scene: enters play mode on MapRatingSessionScene, rates two maps (overall score and per-parameter
+/// scores), confirms each rating reached the dataset file and the policy, then undoes them and puts back the saved rater name. Run with
+/// Unity.exe -batchmode -projectPath . -executeMethod MapRatingSessionSmokeTest.Run   (no -quit; the test exits on its own).
+/// Without -batchmode, add -ratingSceneShots folder to also screenshot the name prompt and the rating form.</summary>
 [InitializeOnLoad]
 public static class MapRatingSessionSmokeTest
 {
     const string ActiveKey = "MapRatingSessionSmokeTest.Active";
     const string StartKey = "MapRatingSessionSmokeTest.Start";
+    const string SavedRaterKey = "MapRatingSessionSmokeTest.SavedRater";
     const string Rater = "session_smoke_test";
-    const float TimeoutSeconds = 240f;
+    const float TimeoutSeconds = 300f;
+    const int SettleFrames = 30;
 
     static MapRatingSession session;
     static int submitted;
     static int linesBefore;
     static int waitFrames;
+    static bool promptShot;
+    static bool formShot;
     static string log = "";
 
     static MapRatingSessionSmokeTest()
@@ -33,10 +37,32 @@ public static class MapRatingSessionSmokeTest
     {
         SessionState.SetBool(ActiveKey, true);
         SessionState.SetFloat(StartKey, (float)EditorApplication.timeSinceStartup);
-        EditorSceneManager.OpenScene("Assets/Scenes/MapTestScene.unity");
+        string saved = PlayerPrefs.GetString(MapRatingSession.RaterKey, "");
+        SessionState.SetString(SavedRaterKey, saved == Rater ? "" : saved);
+        EditorSceneManager.OpenScene(MapRatingStationEditor.RatingSessionScenePath);
         EditorApplication.update -= Tick;
         EditorApplication.update += Tick;
         EditorApplication.EnterPlaymode();
+    }
+
+    static string ShotFolder()
+    {
+        string[] args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i] == "-ratingSceneShots")
+            {
+                return args[i + 1];
+            }
+        }
+        return null;
+    }
+
+    static void Shot(string folder, string name)
+    {
+        Directory.CreateDirectory(folder);
+        ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+        waitFrames = 0;
     }
 
     static void Tick()
@@ -56,41 +82,56 @@ public static class MapRatingSessionSmokeTest
         {
             return;
         }
-
-        TerrainGenerator generator = Object.FindFirstObjectByType<TerrainGenerator>();
-        if (generator == null)
-        {
-            return;
-        }
+        Application.runInBackground = true;
 
         if (session == null)
         {
-            // Let the scene's own match map finish first, then take over the generator like the rating scene will.
-            if (!generator.IsGenerated)
+            session = Object.FindFirstObjectByType<MapRatingSession>();
+            if (session == null)
             {
+                Finish(1, "the scene has no MapRatingSession.");
                 return;
             }
-            session = generator.gameObject.AddComponent<MapRatingSession>();
-            session.startOnPlay = false;
+            // The scene builds its first map on its own; everything below waits for it, like a person would.
             session.autoAdvance = false;
-            session.generator = generator;
-            generator.gameObject.AddComponent<MapRatingPanel>();
-            session.Rater = Rater;
+            session.Rater = "";
             string file = MapRatingDataset.FileFor(Rater);
             linesBefore = File.Exists(file) ? File.ReadAllLines(file).Length : 0;
-            session.NextMap();
             waitFrames = 0;
             return;
         }
 
+        TerrainGenerator generator = session.generator;
         VegetationSpawner vegetation = generator.GetComponent<VegetationSpawner>();
-        if (!generator.IsGenerated || vegetation != null && !vegetation.IsComplete || ++waitFrames < 10)
+        if (session.IsBuilding || !session.HasMap || vegetation != null && !vegetation.IsComplete || ++waitFrames < SettleFrames)
         {
+            return;
+        }
+
+        string shots = ShotFolder();
+        if (shots != null && !promptShot)
+        {
+            promptShot = true;
+            Shot(shots, "1_name_prompt");
+            return;
+        }
+        if (string.IsNullOrEmpty(session.Rater))
+        {
+            session.Rater = Rater;
+            waitFrames = 0;
             return;
         }
 
         if (submitted < 2)
         {
+            Camera view = session.GetComponent<MapRatingPanel>().viewCamera;
+            float fromOverview = view != null ? Vector3.Distance(view.transform.position, session.AerialPose().position) : float.MaxValue;
+            if (fromOverview > 1f)
+            {
+                Finish(1, "the camera did not move to the overview of the new map. " + log);
+                return;
+            }
+
             ClimateProfile climate = session.Climate;
             int rated = 0;
             foreach (var group in ParameterFeedback.Groups)
@@ -99,13 +140,23 @@ public static class MapRatingSessionSmokeTest
                 {
                     if (ParameterFeedback.IsRateable(climate, param) && rated < 5)
                     {
-                        session.Rate(param, rated % 2 == 0 ? -1 : 2);
+                        if (session.scores[(int)param] == MapRatingSession.NotRated)
+                        {
+                            session.Rate(param, rated % 2 == 0 ? -1 : 2);
+                        }
                         rated++;
                     }
                 }
             }
             session.overall = 6 + submitted;
             session.good = 1;
+            if (shots != null && !formShot)
+            {
+                formShot = true;
+                Shot(shots, "2_rating_form");
+                return;
+            }
+
             int beliefsBefore = CountRatings(session.Policy, climate);
             MapRatingRecord record = session.Submit();
             int beliefsAfter = CountRatings(session.Policy, climate);
@@ -158,6 +209,8 @@ public static class MapRatingSessionSmokeTest
         SessionState.SetBool(ActiveKey, false);
         EditorApplication.update -= Tick;
         session = null;
+        PlayerPrefs.SetString(MapRatingSession.RaterKey, SessionState.GetString(SavedRaterKey, ""));
+        PlayerPrefs.Save();
         Debug.Log("[MapRatingSessionSmokeTest] " + (code == 0 ? "PASS " : "FAIL ") + message);
         EditorApplication.Exit(code);
     }
