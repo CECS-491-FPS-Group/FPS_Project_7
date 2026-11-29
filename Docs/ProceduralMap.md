@@ -33,6 +33,10 @@ A `MapRecipe` is a climate id, a seed, the 19 parameter values and a generator v
 
 The scene's own `generateOnStart` seed is turned off by `MapNetworkSync`, so a seed baked into the scene can never give each player a different map. `MapMatchBootstrap` in `MapTestScene` is the offline stand-in: it picks a map on start, F5 builds a new map in the same climate and F6 moves to the next climate.
 
+### In the game scene
+
+`RoundImplementation` has `MapNetworkSync`, `VegetationSpawner` and `ClimateAtmosphere` on its `TerrainGenerator`, added by `Tools > Map > Network > Set Up Game Scene For Match Maps` (safe to run again). The scene is loaded once per match, so every match starts with a fresh map. `GameplayPlayerSpawner` already waits for each client's terrain-ready message and checks its seed against the server's before spawning, so players only spawn once they have built the match map. `TerrainGenerator.TryGetDrySurface`, used for spawns and pickups, ignores trees, so nothing is placed on a tree top.
+
 ## Making sure every map is playable
 
 - **Reliable ranges.** `Tools > Map > Quality > Audit Parameter Ranges` samples 240 maps per climate, finds range ends where maps fail far more often than average, trims them, and keeps a trim only if 240 fresh maps confirm it helps. Paste the lines it reports into `ClimateContentBuilder.Climates.cs` (the source of truth); `...And Apply` also updates the climate assets. After the last audit every climate passes the filter on 90 to 100% of random maps.
@@ -50,6 +54,13 @@ MapNetworkTest.exe -batchmode -nographics -mapNetRole client -logFile client1.lo
 ```
 
 The host plays the given number of matches. For each one it waits until every client has built the new map with the host's fingerprint, then starts the next. Its log ends with `[MapNetworkTest] PASS` or `FAIL`. Add `-mapNetAddress <ip>` on clients to test across two PCs.
+
+To test the real game, `Tools > Map > Network > Build Game Test Player` makes a Development build of all scenes in Build Settings at `Builds/MapGameTest/FPS.exe`. With `-mapGameTest`, `MapGameNetworkTest` (Development builds only) connects over LAN from the main menu, loads `RoundImplementation` the way the lobby does, and returns to the lobby between matches the way the round timer does. For every match it checks that every player built the server's map and spawned on dry ground:
+
+```
+FPS.exe -batchmode -nographics -mapGameTest host -mapNetClients 2 -mapNetMatches 3 -logFile host.log
+FPS.exe -batchmode -nographics -mapGameTest client -logFile client1.log
+```
 
 ## Rating maps and training the model
 
@@ -115,6 +126,8 @@ A settings menu can call `VegetationQuality.ApplyPreset(QualitySettings.GetQuali
 | `-executeMethod MapRangeAudit.RunFromCommandLine [-applyRanges]` | Parameter range audit. |
 | `-executeMethod MapMatchSoakTest.RunFromCommandLine -soakMaps 25` | Builds that many match maps per climate and checks each is playable. Exits 1 if any is not. |
 | `-executeMethod MapNetworkTestBuild.BuildFromCommandLine` | Builds the network test player. |
+| `-executeMethod MapNetworkTestBuild.BuildGameFromCommandLine` | Builds the game test player (all scenes, Development). |
+| `-executeMethod MapGameSceneSetup.RunFromCommandLine` | Adds the match map components to `RoundImplementation`. |
 | `-executeMethod MapRatingSessionSmokeTest.Run` | Play-mode test of the rating scene: rates two maps, checks the dataset and policy, undoes. Run without `-quit`. |
 
 ## Adding a climate

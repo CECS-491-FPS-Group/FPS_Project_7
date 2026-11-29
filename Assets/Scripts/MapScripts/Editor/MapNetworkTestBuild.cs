@@ -64,4 +64,28 @@ public static class MapNetworkTestBuild
         CreateScene();
         EditorApplication.Exit(BuildPlayer() ? 0 : 1);
     }
+
+    public const string GamePlayerPath = "Builds/MapGameTest/FPS.exe";
+
+    /// <summary>Development build of the whole game (the scenes in Build Settings) for <see cref="MapGameNetworkTest"/>.</summary>
+    [MenuItem("Tools/Map/Network/Build Game Test Player")]
+    public static bool BuildGamePlayer()
+    {
+        BuildPlayerOptions options = new BuildPlayerOptions
+        {
+            scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
+            locationPathName = GamePlayerPath,
+            target = BuildTarget.StandaloneWindows64,
+            options = BuildOptions.Development
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log("[MapNetworkTestBuild] " + report.summary.result + " in " + report.summary.totalTime.TotalSeconds.ToString("0") + " s, " +
+            (report.summary.totalSize / 1048576f).ToString("0") + " MB, " + report.summary.totalErrors + " errors -> " + GamePlayerPath);
+        return report.summary.result == BuildResult.Succeeded;
+    }
+
+    public static void BuildGameFromCommandLine()
+    {
+        EditorApplication.Exit(BuildGamePlayer() ? 0 : 1);
+    }
 }
