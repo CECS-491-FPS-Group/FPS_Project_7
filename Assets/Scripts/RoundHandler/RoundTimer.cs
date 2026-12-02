@@ -54,6 +54,7 @@ public class RoundTimer : MonoBehaviour
         _networkManager.ClientManager.RegisterBroadcast<RoundSnapshot>(OnSnapshot);
         if (GetComponent<MatchScoreboard>() == null) gameObject.AddComponent<MatchScoreboard>();
         if (GetComponent<MatchBoosts>() == null) gameObject.AddComponent<MatchBoosts>();
+        if (GetComponent<UploadResults>() == null) gameObject.AddComponent<UploadResults>();
     }
 
     private void OnDestroy()
@@ -82,6 +83,7 @@ public class RoundTimer : MonoBehaviour
                 {
                     case gameStates.PREGAME:
                         BeginPhase(gameStates.GAME, _deadline, gameLength);
+                        // Debug.Log(GetComponent<MatchScoreboard>().toJson());
                         break;
                     case gameStates.GAME:
                         BeginPhase(gameStates.POSTGAME, _deadline, postGameLength);
@@ -94,6 +96,7 @@ public class RoundTimer : MonoBehaviour
                         {
                             _matchEndRequested = true;
                             _networkManager.GetComponent<GameplayPlayerSpawner>().ReturnToLobby();
+                            Debug.Log(GetComponent<MatchScoreboard>().toJson());
                         }
                         break;
                 }
@@ -155,4 +158,5 @@ public class RoundTimer : MonoBehaviour
         _deadline = snapshot.Deadline;
         timerIsRunning = snapshot.Running;
     }
+
 }
