@@ -1,8 +1,8 @@
 ﻿<Solution>
+  <Project Path="Assembly-CSharp.csproj" />
   <Project Path="FishNet.Codegen.Cecil.csproj" />
   <Project Path="FishNet.Runtime.csproj" />
   <Project Path="GameKit.Dependencies.csproj" />
-  <Project Path="Assembly-CSharp.csproj" />
   <Project Path="PlayFab.csproj" />
   <Project Path="PlayFabEditorExtensions.csproj" />
   <Project Path="Unity.FishNet.Codegen.csproj" />
