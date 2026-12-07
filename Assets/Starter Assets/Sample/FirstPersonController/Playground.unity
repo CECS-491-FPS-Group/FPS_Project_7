@@ -1118,7 +1118,7 @@ MonoBehaviour:
   _addedNetworkObject: {fileID: 578847908}
   _networkObjectCache: {fileID: 0}
   totalRounds: 3
-  roundLength: 5
+  roundLength: 45
   intermissionLength: 3
   postMatchLength: 15
   xpPerSoldierKill: 5
