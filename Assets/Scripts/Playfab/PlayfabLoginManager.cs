@@ -3,6 +3,7 @@ using PlayFab;
 using PlayFab.ClientModels;
 using Unity.VisualScripting;
 using System.Collections.Generic;
+using TMPro;
 
 public class PlayfabLoginManager : MonoBehaviour
 {
@@ -21,12 +22,8 @@ public class PlayfabLoginManager : MonoBehaviour
     // if so, they're the ones that will upload the match instance to playfab for every player.
     // maybe create a cloudscript in playfab for sending the whole scoreboard, then the cloud script can update each player's info
     public LoginResult login;
-    public string username
-    {
-        // basically a macro so you don't have to type out this whole thing whenever you need the username
-        get { return login.InfoResultPayload.AccountInfo.Username; }
-    }
-
+    public GameObject loginToast;
+    public string username;
     public bool loggedIn = false;
 
     void Login()
@@ -36,15 +33,16 @@ public class PlayfabLoginManager : MonoBehaviour
             CustomId = SystemInfo.deviceUniqueIdentifier,
             CreateAccount = true
         };
-        PlayFabClientAPI.LoginWithCustomID(request, OnSuccess, OnError);
+        PlayFabClientAPI.LoginWithCustomID(request, OnLoginSuccess, OnError);
     }
 
-    void OnSuccess(LoginResult result)
+    void OnLoginSuccess(LoginResult result)
     {
         Debug.Log("Logged in! Hello user " + result.PlayFabId);
         Debug.Log("Your entity key is: " + result.EntityToken.EntityToken);
         login = result;
         loggedIn = true;
+        showLoginToast("DefaultUser");
     }
 
     void OnError(PlayFabError error)
@@ -59,8 +57,31 @@ public class PlayfabLoginManager : MonoBehaviour
         Login();
     }
 
-    void UploadMatchResult(string matchScoreboardJson)
+    public void UploadMatchResult(string matchScoreboardJson)
     {
+        var request = new ExecuteCloudScriptRequest
+        {
+            FunctionName = "updatePlayerMatchHistory",
+            FunctionParameter = new
+            {
+                inputValue = matchScoreboardJson
+            }
+        };
+        PlayFabClientAPI.ExecuteCloudScript(request, UploadMatchResultSuccess, OnError);
         return;
+    }
+
+    void UploadMatchResultSuccess(ExecuteCloudScriptResult result)
+    {
+        Debug.Log(result.FunctionName);
+        Debug.Log(result.FunctionResult);
+    }
+
+    void showLoginToast(string uname)
+    {
+        GameObject mainMenuCanvas = GameObject.Find("MainMenuCanvas");
+        GameObject toastInstance = Instantiate(loginToast, mainMenuCanvas.transform);
+        toastInstance.GetComponent<TextMeshProUGUI>().text = "Successfully logged into Playfab\nHello, " + uname + "!";
+        Destroy(toastInstance, 3.0f);
     }
 }
