@@ -28,7 +28,8 @@ the source's short hurt/death effects once per process, without importing its He
 
 Excluded: the branch's alternate shooter/weapon holster/projectile systems, its
 client-triggered shot-audio ServerRpc, local Health/respawn logic, persistent
-LobbyMusicManager, microphone/VoiceChat/Gain prototype, and other gameplay stages.
+LobbyMusicManager, the original microphone/VoiceChat/Gain prototype (replaced by the
+server-relayed voice chat below), and other gameplay stages.
 Current server combat/ammo/reload/cadence/health/currency/boost/spawn/round checks,
 terrain, request limits, integrity and disconnect recovery remain authoritative.
 No spawn redesign: AC04's limited centre-area spawn variety is recorded separately.
@@ -91,15 +92,17 @@ click object. There is no second LobbyMusicManager. Scene/player/settings subscr
 are removed on teardown, and static registration resets for a new Play session.
 
 **No manual UI wiring:** MainMenu -> existing **Settings** opens the original settings
-canvas with Music and Sound Effects rows added at runtime. Existing menu buttons and
-placeholder settings controls are retained. Lobby has a compact **Audio** button at
-the top right that opens/closes the same two rows. Controls belong to their scene;
+canvas with Music, Sound Effects, Master Gain, and Voice Chat rows added at runtime.
+The old placeholder controls are hidden and the Back button is moved below the audio
+panel. Lobby has a compact **Audio** button at
+the top right that opens/closes the same rows. Master Gain adjusts all local output;
+Voice Chat sets the volume of other players' voices (local only). Controls belong to their scene;
 there is no new gameplay pause/input flow. Test layout/clickability at your resolution.
 Legacy source UI/Skin sprite paths failed under Unity 6; plain colored Image controls
 replace those missing-resource dependencies.
 
 Values clamp to 0–1 (non-finite values fall back to 1), stored in PlayerPrefs keys
-`audio.music` / `audio.sfx`. They apply live, save on menu dismissal/scene exit, pause
+`audio.music` / `audio.sfx` / `audio.gain` / `audio.voice`. They apply live, save on menu dismissal/scene exit, pause
 or application quit, and survive restart. They are never synchronized over the network.
 Running processes keep independent local settings; identical builds under one OS user
 share the usual persisted company/product PlayerPrefs store, so the last process to
@@ -205,3 +208,21 @@ After this gate, recommended next integration stage is the audited **owner-scope
 input/crouch port**, only when authorized and after reviewing remaining terrain/boost
 regressions. Clarify whether actual crawl is wanted. Spawn variety is a separate
 bounded follow-up. Do not automatically merge the entire crouch branch or begin it here.
+
+## Voice chat
+
+`VoiceChat` (persistent, bootstrapped before scene load, also present in dedicated servers)
+is always on: once a client is authenticated it opens the default microphone and streams
+16 kHz mono PCM16 in 20 ms frames (640 bytes) as unreliable `VoiceChat.Frame` broadcasts.
+There is no mute toggle; silence detection (`VoiceActivityDetector`) only suppresses
+transmission while nobody is speaking. The server validates the sender is authenticated,
+the frame size is exact, and applies a per-connection budget (about 60 frames/s, burst 100),
+then relays to every other client with a server-assigned `SenderId` (client values are ignored).
+Receivers keep one 2D `AudioSource` per speaker fed by `VoiceJitterBuffer`, drop stale or
+reordered frames, and expire idle speakers after 10 s. Voice never affects gameplay state.
+Cost is roughly 32 KB/s outbound per active speaker plus relay to each other client.
+
+Pending (not verifiable without Unity): script compile, FishNet broadcast codegen for
+`Frame` on import, packet size versus the transport MTU, microphone permission/device
+behaviour, and a real multi-client voice test. `Tests/VoiceChatChecks.cs` covers the pure
+codec/VAD/jitter logic via `Tests/RunAntiCheatChecks.ps1`.

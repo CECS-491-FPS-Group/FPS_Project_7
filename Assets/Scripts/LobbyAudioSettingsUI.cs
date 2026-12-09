@@ -3,10 +3,10 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Adapted from Audio_Management@11c62b6. Scene-local rows; no microphone/Gain UI.
+// Adapted from Audio_Management@11c62b6. Scene-local audio rows.
 public sealed class LobbyAudioSettingsUI : MonoBehaviour
 {
-    private Slider _music, _sfx;
+    private Slider _music, _sfx, _gain, _voice;
 
     public static void Install(Scene scene)
     {
@@ -24,15 +24,37 @@ public sealed class LobbyAudioSettingsUI : MonoBehaviour
         var rect = panel.GetComponent<RectTransform>();
         rect.SetParent(canvas.transform, false);
         rect.anchorMin = rect.anchorMax = Vector2.one;
-        rect.anchoredPosition = new Vector2(-180, -120);
-        rect.sizeDelta = new Vector2(330, 145);
+        rect.anchoredPosition = new Vector2(-180, -163);
+        rect.sizeDelta = new Vector2(330, 231);
+        if (scene.name == "MainMenu")
+        {
+            foreach (string name in new[] { "SlidersAllOverThePlace", "ASVText", "PlaceholderText" })
+            {
+                Transform placeholder = canvas.transform.Find(name);
+                if (placeholder != null) placeholder.gameObject.SetActive(false);
+                else Debug.LogWarning($"[Audio] Settings placeholder '{name}' not found.");
+            }
+            Transform back = canvas.transform.Find("BackButton");
+            if (back is RectTransform backRect)
+            {
+                backRect.anchorMin = backRect.anchorMax = new Vector2(.5f, 0);
+                backRect.anchoredPosition = new Vector2(-75, 45);
+            }
+            else Debug.LogWarning("[Audio] Settings back button not found.");
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(0, -30);
+        }
         panel.GetComponent<Image>().color = new Color(.06f, .075f, .1f, .96f);
         var ui = panel.AddComponent<LobbyAudioSettingsUI>();
-        Label(rect, "Audio", new Vector2(0, 49), 20);
-        ui._music = Row(rect, "Music", 13, GameAudioSettings.MusicVolume);
-        ui._sfx = Row(rect, "Sound Effects", -30, GameAudioSettings.SfxVolume);
+        Label(rect, "Audio", new Vector2(0, 92), 20);
+        ui._music = Row(rect, "Music", 56, GameAudioSettings.MusicVolume);
+        ui._sfx = Row(rect, "Sound Effects", 13, GameAudioSettings.SfxVolume);
+        ui._gain = Row(rect, "Master Gain", -30, GameAudioSettings.Gain);
+        ui._voice = Row(rect, "Voice Chat", -73, GameAudioSettings.VoiceVolume);
+        ui._voice.onValueChanged.AddListener(ui.SetVoice);
         ui._music.onValueChanged.AddListener(ui.SetMusic);
         ui._sfx.onValueChanged.AddListener(ui.SetSfx);
+        ui._gain.onValueChanged.AddListener(ui.SetGain);
 
         if (scene.name == "LobbyScene_v1")
         {
@@ -80,7 +102,7 @@ public sealed class LobbyAudioSettingsUI : MonoBehaviour
         rect.SetParent(parent, false);
         rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
         rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(135, 28);
+        rect.sizeDelta = new Vector2(135, 38);
         var label = obj.GetComponent<TMP_Text>();
         label.font = TMP_Settings.defaultFontAsset;
         label.text = text; label.fontSize = size; label.alignment = TextAlignmentOptions.Center;
@@ -89,11 +111,15 @@ public sealed class LobbyAudioSettingsUI : MonoBehaviour
 
     private void SetMusic(float value) => GameAudioSettings.MusicVolume = value;
     private void SetSfx(float value) => GameAudioSettings.SfxVolume = value;
+    private void SetGain(float value) => GameAudioSettings.Gain = value;
+    private void SetVoice(float value) => GameAudioSettings.VoiceVolume = value;
     private void OnEnable() { GameAudioSettings.Changed += Refresh; Refresh(); }
     private void Refresh()
     {
         if (_music != null) _music.SetValueWithoutNotify(GameAudioSettings.MusicVolume);
         if (_sfx != null) _sfx.SetValueWithoutNotify(GameAudioSettings.SfxVolume);
+        if (_gain != null) _gain.SetValueWithoutNotify(GameAudioSettings.Gain);
+        if (_voice != null) _voice.SetValueWithoutNotify(GameAudioSettings.VoiceVolume);
     }
     private void OnDisable() { GameAudioSettings.Changed -= Refresh; GameAudioSettings.Save(); }
     private void OnDestroy()
@@ -101,5 +127,7 @@ public sealed class LobbyAudioSettingsUI : MonoBehaviour
         GameAudioSettings.Changed -= Refresh;
         if (_music != null) _music.onValueChanged.RemoveListener(SetMusic);
         if (_sfx != null) _sfx.onValueChanged.RemoveListener(SetSfx);
+        if (_gain != null) _gain.onValueChanged.RemoveListener(SetGain);
+        if (_voice != null) _voice.onValueChanged.RemoveListener(SetVoice);
     }
 }

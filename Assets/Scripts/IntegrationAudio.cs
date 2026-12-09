@@ -107,6 +107,7 @@ public sealed class IntegrationAudio : MonoBehaviour
 
     private void ApplyVolume()
     {
+        AudioListener.volume = GameAudioSettings.Gain;
         _music.volume = .12f * GameAudioSettings.MusicVolume;
         _clicks.volume = GameAudioSettings.SfxVolume;
     }

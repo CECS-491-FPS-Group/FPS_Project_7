@@ -27,7 +27,7 @@ public static class AudioIntegrationChecks
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play Mode first.");
         if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        foreach (string name in new[] { "music", "sfx" })
+        foreach (string name in new[] { "music", "sfx", "gain", "voice" })
         {
             SessionState.SetBool(Key + name + ".had", PlayerPrefs.HasKey("audio." + name));
             SessionState.SetFloat(Key + name, PlayerPrefs.GetFloat("audio." + name, 1));
@@ -153,8 +153,11 @@ public static class AudioIntegrationChecks
                     Require(!UnityEngine.Object.FindFirstObjectByType<IntegrationAudio>().GetComponents<AudioSource>()[0].isPlaying,
                         "menu music stopped in gameplay");
                 else
+                {
                     Require(UnityEngine.Object.FindObjectsByType<LobbyAudioSettingsUI>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 1,
                         "one scene-local settings UI");
+                    if (SceneManager.GetActiveScene().name == "LobbyScene_v1") CheckLobbyControls();
+                }
                 if (phase < Scenes.Length) { loading = SceneManager.LoadSceneAsync(Scenes[phase]); phase++; }
                 else
                 {
@@ -183,19 +186,56 @@ public static class AudioIntegrationChecks
             GameAudioSettings.Normalize(float.NaN) == 1 && GameAudioSettings.Normalize(float.PositiveInfinity) == 1, "bounded finite volume values");
         var ui = UnityEngine.Object.FindFirstObjectByType<LobbyAudioSettingsUI>(FindObjectsInactive.Include);
         Require(ui != null && ui.GetComponentInParent<Canvas>(true).name == "SettingsMenuCanvas", "audio controls use existing Settings menu");
-        ui.GetComponentInParent<Canvas>(true).gameObject.SetActive(true);
+        Canvas canvas = ui.GetComponentInParent<Canvas>(true);
+        Require(new[] { "SlidersAllOverThePlace", "ASVText", "PlaceholderText" }
+            .All(name => !canvas.transform.Find(name).gameObject.activeSelf),
+            "old settings placeholders are hidden");
+        canvas.gameObject.SetActive(true);
         Slider[] sliders = ui.GetComponentsInChildren<Slider>();
-        Require(sliders.Length == 2, "music and SFX controls created");
+        Require(sliders.Length == 4, "music, SFX, master gain and voice controls created");
+        Slider voice = sliders.Single(s => s.name == "Voice Chat Volume");
+        Require(voice.interactable && voice.value == GameAudioSettings.VoiceVolume, "voice chat slider is live");
+        voice.value = .5f;
+        Require(Mathf.Abs(GameAudioSettings.VoiceVolume - .5f) < .001f, "voice slider selects local voice volume");
+        GameAudioSettings.VoiceVolume = 1;
         sliders.Single(s => s.name == "Music Volume").value = .37f;
         sliders.Single(s => s.name == "Sound Effects Volume").value = .41f;
+        sliders.Single(s => s.name == "Master Gain Volume").value = .6f;
         Require(Mathf.Abs(GameAudioSettings.MusicVolume - .37f) < .001f && Mathf.Abs(GameAudioSettings.SfxVolume - .41f) < .001f,
             "slider callbacks select local settings");
         AudioSource[] sources = root.GetComponents<AudioSource>();
         Require(Mathf.Abs(sources[0].volume - .12f * .37f) < .001f && Mathf.Abs(sources[1].volume - .41f) < .001f, "independent music/click gain");
+        Require(Mathf.Abs(GameAudioSettings.Gain - .6f) < .001f && Mathf.Abs(AudioListener.volume - .6f) < .001f,
+            "master gain applies live to the listener without changing category volumes");
+        GameAudioSettings.Gain = 0;
+        Require(AudioListener.volume == 0 && Mathf.Abs(sources[1].volume - .41f) < .001f, "master gain mutes all output independently");
+        GameAudioSettings.Gain = .6f;
         GameAudioSettings.MusicVolume = GameAudioSettings.SfxVolume = 0;
         Require(sources.All(s => s.volume == 0), "zero actually mutes local categories");
         ui.GetComponentInParent<Canvas>(true).gameObject.SetActive(false);
-        Require(PlayerPrefs.GetFloat("audio.music") == 0 && PlayerPrefs.GetFloat("audio.sfx") == 0, "preferences written on menu dismissal");
+        Require(PlayerPrefs.GetFloat("audio.music") == 0 && PlayerPrefs.GetFloat("audio.sfx") == 0 &&
+            Mathf.Abs(PlayerPrefs.GetFloat("audio.gain") - .6f) < .001f, "preferences written on menu dismissal");
+        ui.GetComponentInParent<Canvas>(true).gameObject.SetActive(true);
+        Require(Mathf.Abs(sliders.Single(s => s.name == "Master Gain Volume").value - .6f) < .001f,
+            "master gain restored when settings reopen");
+        ui.GetComponentInParent<Canvas>(true).gameObject.SetActive(false);
+        GameAudioSettings.Gain = 1;
+    }
+
+    private static void CheckLobbyControls()
+    {
+        var ui = UnityEngine.Object.FindFirstObjectByType<LobbyAudioSettingsUI>(FindObjectsInactive.Include);
+        var canvas = ui.GetComponentInParent<Canvas>(true);
+        var button = canvas.transform.Find("Audio Settings Button").GetComponent<Button>();
+        Require(!ui.gameObject.activeSelf, "lobby audio panel starts closed");
+        button.onClick.Invoke();
+        Slider[] sliders = ui.GetComponentsInChildren<Slider>();
+        Require(ui.gameObject.activeSelf && sliders.Length == 4 &&
+            Mathf.Abs(sliders.Single(s => s.name == "Master Gain Volume").value - GameAudioSettings.Gain) < .001f &&
+            sliders.Single(s => s.name == "Voice Chat Volume").interactable,
+            "lobby audio button opens the shared controls with saved gain and live voice");
+        button.onClick.Invoke();
+        Require(!ui.gameObject.activeSelf, "lobby audio panel closes");
     }
 
     private static void CheckOwnerHandoff(IntegrationAudio root)
@@ -243,10 +283,11 @@ public static class AudioIntegrationChecks
     }
     private static void RestorePreferences()
     {
-        foreach (string name in new[] { "music", "sfx" })
+        foreach (string name in new[] { "music", "sfx", "gain", "voice" })
             if (SessionState.GetBool(Key + name + ".had", false)) PlayerPrefs.SetFloat("audio." + name, SessionState.GetFloat(Key + name, 1));
             else PlayerPrefs.DeleteKey("audio." + name);
         PlayerPrefs.Save();
+        AudioListener.volume = GameAudioSettings.Gain;
     }
     private static void Finish(bool passed)
     {
