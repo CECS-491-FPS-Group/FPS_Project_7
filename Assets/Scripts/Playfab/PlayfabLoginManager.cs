@@ -87,7 +87,9 @@ public class PlayfabLoginManager : MonoBehaviour
 
     void OnLoginError(PlayFabError error)
     {
-        
+        showToast("Error when Logging in!");
+        Debug.Log("Error when Logging in!");
+        Debug.Log(error.GenerateErrorReport());
     }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -126,6 +128,9 @@ public class PlayfabLoginManager : MonoBehaviour
 
     void showToast(string displayMessage)
     {
+        // the aforementioned major issue: only works on account canvas
+        // todo: find the current active canvas instead of specifying one
+        // maybe add a parent canvas to draw onto that works on every menu?
         GameObject mainMenuCanvas = GameObject.Find("AccountMenuCanvas");
         GameObject toastInstance = Instantiate(loginToast, mainMenuCanvas.transform);
         toastInstance.GetComponent<TextMeshProUGUI>().text = displayMessage;
