@@ -1,16 +1,23 @@
 using System.Collections.Generic;
 using System.Text;
 using FishNet;
+using FishNet.Object;
 using FishNet.Broadcast;
 using FishNet.Connection;
 using FishNet.Managing;
 using FishNet.Transporting;
 using UnityEngine;
+using GameKit.Dependencies.Utilities;
+using System.Linq;
+using Unity.VisualScripting;
+using System.Runtime.Serialization.Json;
+using System;
 
 // Lives on the gameplay Timer object; scene teardown resets the entire match roster.
 public sealed class MatchScoreboard : MonoBehaviour
 {
     public static MatchScoreboard Instance { get; private set; }
+    [Serializable]
     public struct Row
     {
         public int ClientId;
@@ -192,5 +199,9 @@ public sealed class MatchScoreboard : MonoBehaviour
         _scores.Clear();
         _requests.Clear();
         if (Instance == this) Instance = null;
+    }
+    public string toJson()
+    {
+        return JsonUtility.ToJson(CreateSnapshot());
     }
 }

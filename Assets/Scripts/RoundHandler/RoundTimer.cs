@@ -83,6 +83,7 @@ public class RoundTimer : MonoBehaviour
                 {
                     case gameStates.PREGAME:
                         BeginPhase(gameStates.GAME, _deadline, gameLength);
+                        // Debug.Log(GetComponent<MatchScoreboard>().toJson());
                         break;
                     case gameStates.GAME:
                         BeginPhase(gameStates.POSTGAME, _deadline, postGameLength);
@@ -95,6 +96,7 @@ public class RoundTimer : MonoBehaviour
                         {
                             _matchEndRequested = true;
                             _networkManager.GetComponent<GameplayPlayerSpawner>().ReturnToLobby();
+                            Debug.Log(GetComponent<MatchScoreboard>().toJson());
                         }
                         break;
                 }
@@ -160,4 +162,5 @@ public class RoundTimer : MonoBehaviour
         _deadline = snapshot.Deadline;
         timerIsRunning = snapshot.Running;
     }
+
 }
