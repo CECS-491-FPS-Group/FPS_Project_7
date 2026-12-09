@@ -14,7 +14,7 @@ public class PlayfabLoginManager : MonoBehaviour
 
     // called on start, currently logs the player in with their device's unique identifier.
     // good for initial login, but doesn't create a proper account. 
-    void Login()
+    void LoginCustomId()
     {
         var request = new LoginWithCustomIDRequest
         {
@@ -40,10 +40,60 @@ public class PlayfabLoginManager : MonoBehaviour
         Debug.Log(error.GenerateErrorReport());
     }
 
+    // these 3 functions handle creating a new account with an email and password
+    public void RegisterEmail(string email, string password, string displayName)
+    {
+        var request = new RegisterPlayFabUserRequest{
+            Email = email,
+            Password = password,
+            DisplayName = displayName,
+            RequireBothUsernameAndEmail = false
+        };
+        PlayFabClientAPI.RegisterPlayFabUser(request, OnRegisterSuccess, OnRegisterError);
+    }
+
+    void OnRegisterSuccess(RegisterPlayFabUserResult result)
+    {
+        showToast("Account successfully created!\nPlease login using your new account info");
+    }
+
+    void OnRegisterError(PlayFabError error)
+    {
+        showToast("Error when registering!\nDoes this account already exist?");
+        Debug.Log("Error when registering!");
+        Debug.Log(error.GenerateErrorReport());
+    }
+
+    // these functions handle logging into an already existing account
+    public void LoginEmail(string email, string password)
+    {
+        var request = new LoginWithEmailAddressRequest
+        {
+            Email = email,
+            Password = password,
+            InfoRequestParameters = new GetPlayerCombinedInfoRequestParams {
+                GetPlayerProfile = true
+            }
+        };
+        PlayFabClientAPI.LoginWithEmailAddress(request, OnLoginSuccess, OnLoginError);
+    }
+
+    void OnLoginSuccess(LoginResult result)
+    {
+        login = result;
+        loggedIn = true;
+        showToast($"Successfully logged in! Hello {login.InfoResultPayload.PlayerProfile.DisplayName}!");
+    }
+
+    void OnLoginError(PlayFabError error)
+    {
+        
+    }
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        Login();
+        // LoginCustomId();
     }
 
     public void UploadMatchResult(string matchScoreboardJson)
@@ -71,6 +121,14 @@ public class PlayfabLoginManager : MonoBehaviour
         GameObject mainMenuCanvas = GameObject.Find("MainMenuCanvas");
         GameObject toastInstance = Instantiate(loginToast, mainMenuCanvas.transform);
         toastInstance.GetComponent<TextMeshProUGUI>().text = "Successfully logged into Playfab\nHello, " + uname + "!";
+        Destroy(toastInstance, 3.0f);
+    }
+
+    void showToast(string displayMessage)
+    {
+        GameObject mainMenuCanvas = GameObject.Find("AccountMenuCanvas");
+        GameObject toastInstance = Instantiate(loginToast, mainMenuCanvas.transform);
+        toastInstance.GetComponent<TextMeshProUGUI>().text = displayMessage;
         Destroy(toastInstance, 3.0f);
     }
 }
