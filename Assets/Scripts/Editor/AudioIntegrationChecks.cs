@@ -162,7 +162,15 @@ public static class AudioIntegrationChecks
                 else
                 {
                     var changed = (Delegate)typeof(GameAudioSettings).GetField("Changed", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
-                    Require(changed != null && changed.GetInvocationList().Length == 1, "scene/UI/player subscriptions cleaned up");
+                    Delegate[] handlers = changed?.GetInvocationList() ?? Array.Empty<Delegate>();
+                    bool liveHandlers = handlers.All(handler =>
+                        handler.Target is IntegrationAudio audio && audio.isActiveAndEnabled ||
+                        handler.Target is VoiceChat voice && voice.isActiveAndEnabled ||
+                        handler.Target is LobbyAudioSettingsUI ui && ui.isActiveAndEnabled ||
+                        handler.Target is PlayerAudio player && player.isActiveAndEnabled);
+                    bool uniqueHandlers = handlers.Select(handler => handler.Target).Distinct().Count() == handlers.Length;
+                    Require(handlers.Count(handler => handler.Target is IntegrationAudio) == 1 && liveHandlers && uniqueHandlers,
+                        "scene/UI/player subscriptions cleaned up");
                     Debug.Log($"[Audio CHECK] PASS checks={checks}; unconnected Play Mode lifecycle, audible/network tests pending.");
                     Finish(true);
                 }

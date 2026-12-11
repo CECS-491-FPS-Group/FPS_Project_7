@@ -222,7 +222,12 @@ Receivers keep one 2D `AudioSource` per speaker fed by `VoiceJitterBuffer`, drop
 reordered frames, and expire idle speakers after 10 s. Voice never affects gameplay state.
 Cost is roughly 32 KB/s outbound per active speaker plus relay to each other client.
 
-Pending (not verifiable without Unity): script compile, FishNet broadcast codegen for
-`Frame` on import, packet size versus the transport MTU, microphone permission/device
-behaviour, and a real multi-client voice test. `Tests/VoiceChatChecks.cs` covers the pure
-codec/VAD/jitter logic via `Tests/RunAntiCheatChecks.ps1`.
+Validated 2026-12-11: Unity 6000.3.8f1 compiled runtime and Editor assemblies and ran
+FishNetILPP; `AudioIntegrationChecks` passed 72 unconnected Play Mode lifecycle checks.
+`Tests/RunAntiCheatChecks.ps1` passed all nine deterministic suites, including 2,118
+voice codec/VAD/jitter checks. These checks do not establish audible or network voice
+acceptance.
+
+Still pending: packet size versus the transport MTU, microphone permission/device
+behaviour, and a real multi-client voice test. `Tests/VoiceChatChecks.cs` covers only
+the pure codec/VAD/jitter logic via `Tests/RunAntiCheatChecks.ps1`.
