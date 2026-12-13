@@ -165,6 +165,13 @@ public class HitscanShooter : NetworkBehaviour
         if (_camera != null) _camera.fieldOfView = _normalFov;
     }
 
+    public void SelectWeapon(int index)
+    {
+        if (IsClientInitialized && IsOwner)
+            RequestWeapon(index);
+    }
+
+    public bool WeaponWheelOpen;
     [ServerRpc(RequireOwnership = true)]
     private void RequestWeapon(int index, NetworkConnection sender = null)
         => ProcessServerWeapon(index, sender);
@@ -260,6 +267,7 @@ public class HitscanShooter : NetworkBehaviour
 
     private void LateUpdate()
     {
+        if (WeaponWheelOpen) return;
         if (!IsClientInitialized || !IsOwner || _camera == null || !_camera.isActiveAndEnabled) return;
         if (_health == null || !_health.CanAct || Profile == null || (_controls != null && _controls.MenuOpen))
         {
