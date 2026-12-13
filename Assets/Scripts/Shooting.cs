@@ -30,6 +30,7 @@ public class HitscanShooter : NetworkBehaviour
         new WeaponProfile { label = "Shotgun", damage = 10, magazine = 8, pellets = 8, rate = 1, spread = 4, zoom = 1.3f }
     };
     private readonly SyncVar<int> _selectedWeapon = new();
+    public int SelectedWeaponIndex => _selectedWeapon.Value;
     private int[] _magazines;
     private float _bloom;
     private double _lastBloomTime;
