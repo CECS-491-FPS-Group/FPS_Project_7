@@ -54,10 +54,12 @@ public sealed class LocalReplayMenu : MonoBehaviour
                 new Vector2(-370, 205 - i * 40), () => Load(leaf), new Vector2(330, 34));
         }
         var plot = IntegrationUi.Panel(panel, "Path", new Vector2(620, 420)); plot.anchoredPosition = new Vector2(210, 10);
-        var pathObject = new GameObject("Movement path", typeof(RectTransform), typeof(ReplayPathGraphic));
+        var pathObject = new GameObject("Movement path", typeof(RectTransform), typeof(CanvasRenderer), typeof(ReplayPathGraphic));
         var pathRect = pathObject.GetComponent<RectTransform>(); pathRect.SetParent(plot, false);
         pathRect.anchorMin = Vector2.zero; pathRect.anchorMax = Vector2.one; pathRect.offsetMin = pathRect.offsetMax = Vector2.zero;
-        _plot = pathObject.GetComponent<ReplayPathGraphic>(); _plot.color = Color.cyan;
+        _plot = pathObject.GetComponent<ReplayPathGraphic>();
+        _plot.color = Color.cyan;
+        _plot.raycastTarget = false;
         _marker = IntegrationUi.Panel(plot, "Position", new Vector2(10, 10));
         _marker.GetComponent<Image>().color = Color.yellow; _marker.gameObject.SetActive(false);
         var sliderObject = DefaultControls.CreateSlider(new DefaultControls.Resources());
