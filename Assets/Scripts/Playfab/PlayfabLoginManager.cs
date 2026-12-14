@@ -11,6 +11,7 @@ public class PlayfabLoginManager : MonoBehaviour
     public GameObject loginToast;
     public string username;
     public bool loggedIn = false;
+    AccountLoginRegister manager;
 
     // called on start, currently logs the player in with their device's unique identifier.
     // good for initial login, but doesn't create a proper account. 
@@ -65,7 +66,7 @@ public class PlayfabLoginManager : MonoBehaviour
     }
 
     // these functions handle logging into an already existing account
-    public void LoginEmail(string email, string password)
+    public void LoginEmail(string email, string password, AccountLoginRegister loginManager)
     {
         var request = new LoginWithEmailAddressRequest
         {
@@ -75,6 +76,7 @@ public class PlayfabLoginManager : MonoBehaviour
                 GetPlayerProfile = true
             }
         };
+        manager = loginManager;
         PlayFabClientAPI.LoginWithEmailAddress(request, OnLoginSuccess, OnLoginError);
     }
 
@@ -82,7 +84,7 @@ public class PlayfabLoginManager : MonoBehaviour
     {
         login = result;
         loggedIn = true;
-        showToast($"Successfully logged in! Hello {login.InfoResultPayload.PlayerProfile.DisplayName}!");
+        manager.OnSuccessfulLogin(login.InfoResultPayload.PlayerProfile.DisplayName);
     }
 
     void OnLoginError(PlayFabError error)
@@ -126,13 +128,22 @@ public class PlayfabLoginManager : MonoBehaviour
         Destroy(toastInstance, 3.0f);
     }
 
-    void showToast(string displayMessage)
+    public void showToast(string displayMessage)
     {
-        // the aforementioned major issue: only works on account canvas
-        // todo: find the current active canvas instead of specifying one
-        // maybe add a parent canvas to draw onto that works on every menu?
-        GameObject mainMenuCanvas = GameObject.Find("AccountMenuCanvas");
-        GameObject toastInstance = Instantiate(loginToast, mainMenuCanvas.transform);
+        GameObject mainMenuCanvas = GameObject.Find("MainCanvas");
+        // find first active child of the main canvas (current active menu)
+        Transform firstActiveChild = null;
+        for (int i = 0; i < mainMenuCanvas.transform.childCount; i++)
+        {
+            if(mainMenuCanvas.transform.GetChild(i).gameObject.activeSelf == true)
+            {
+                firstActiveChild = mainMenuCanvas.transform.GetChild(i);
+            }   
+        }
+        if (firstActiveChild == null)
+            return;
+        
+        GameObject toastInstance = Instantiate(loginToast, firstActiveChild);
         toastInstance.GetComponent<TextMeshProUGUI>().text = displayMessage;
         Destroy(toastInstance, 3.0f);
     }
