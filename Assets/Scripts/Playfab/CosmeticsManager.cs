@@ -10,8 +10,8 @@ public class CosmeticsManager : MonoBehaviour
         none
     }
     public hatsList currentHat;
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void changeHat(hatsList newHat)
+
+    public void changeHat(hatsList newHat)
     {
         currentHat = newHat;
     }
