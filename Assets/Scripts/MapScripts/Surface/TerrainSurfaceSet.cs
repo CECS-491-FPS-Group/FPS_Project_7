@@ -81,6 +81,29 @@ public class TerrainSurfaceSet : ScriptableObject
     [Tooltip("Where the road and pad paint starts and becomes solid along the carve mask (0 at the outer shoulder, 1 at the centreline).")]
     public Vector2 roadEdge = new Vector2(0.45f, 0.8f);
 
+    [Header("Road surface")]
+    [Tooltip("Painted road width as a share of the graded road bed. Dirt tracks read better narrower than the bed.")]
+    [Range(0.4f, 1f)]
+    public float roadWidth = 0.72f;
+    [Tooltip("Metres of raggedness along the road edge. Low for asphalt, high for dirt tracks.")]
+    [Range(0f, 2f)]
+    public float roadEdgeNoise = 0.7f;
+    [Tooltip("Dashed centre line and solid edge lines. For asphalt.")]
+    [Range(0f, 1f)]
+    public float roadMarkings = 0f;
+    [Tooltip("Two worn wheel lines with ground showing between them. For dirt tracks.")]
+    [Range(0f, 1f)]
+    public float roadRuts = 0.75f;
+    [Tooltip("Metres of worn ground beside the road, tinted with roadTint.")]
+    [Range(0f, 6f)]
+    public float roadVerge = 2.5f;
+    [Range(0f, 1f)]
+    public float roadVergeStrength = 0.5f;
+
+    [Header("Grass")]
+    [Tooltip("Grass blades take the colour of the first layer so clumps blend into the ground instead of standing out against it.")]
+    public bool grassTakesGroundColour = true;
+
     [Header("Blending")]
     [Tooltip("Height-map contrast used when layers overlap. Small values give crisp, rock-between-grass transitions.")]
     [Range(0.01f, 1f)]
@@ -112,6 +135,9 @@ public class TerrainSurfaceSet : ScriptableObject
     static readonly int SeaLevelId = Shader.PropertyToID("_SeaLevel");
     static readonly int RoadLayerId = Shader.PropertyToID("_RoadLayer");
     static readonly int RoadTintId = Shader.PropertyToID("_RoadTint");
+    static readonly int GrassGroundId = Shader.PropertyToID("_GrassGround");
+    static readonly int RoadShapeId = Shader.PropertyToID("_RoadShape");
+    static readonly int RoadStyleId = Shader.PropertyToID("_RoadStyle");
     static readonly int HeightBlendDepthId = Shader.PropertyToID("_HeightBlendDepth");
     static readonly int MacroId = Shader.PropertyToID("_Macro");
     static readonly int WetId = Shader.PropertyToID("_Wet");
@@ -171,6 +197,11 @@ public class TerrainSurfaceSet : ScriptableObject
         SetFloat(RoadLayerId, roadLayer >= 0 && roadLayer < count ? roadLayer : -1);
         Color road = roadTint.linear;
         SetVector(RoadTintId, new Vector4(road.r, road.g, road.b, roadTintStrength));
+        SetVector(RoadShapeId, new Vector4(roadWidth, roadEdgeNoise, roadVerge, roadVergeStrength));
+        SetVector(RoadStyleId, new Vector4(roadMarkings, roadRuts, 0f, 0f));
+
+        Color ground = count > 0 ? AverageColour(layers[0].albedo) * layers[0].tint.linear : Color.clear;
+        Shader.SetGlobalVector(GrassGroundId, new Vector4(ground.r, ground.g, ground.b, count > 0 && grassTakesGroundColour ? 0.85f : 0f));
         material.SetFloat("_RoadEdgeStart", roadEdge.x);
         material.SetFloat("_RoadEdgeEnd", Mathf.Max(roadEdge.x + 0.01f, roadEdge.y));
         SetFloat(HeightBlendDepthId, heightBlendDepth);
@@ -180,6 +211,37 @@ public class TerrainSurfaceSet : ScriptableObject
 
     Material target;
     bool asGlobal;
+
+    static readonly Dictionary<Texture, Color> averages = new Dictionary<Texture, Color>();
+
+    /// <summary>Linear average of a texture, read from its smallest mip.</summary>
+    static Color AverageColour(Texture texture)
+    {
+        Color average;
+        if (texture == null)
+        {
+            return Color.gray;
+        }
+        if (averages.TryGetValue(texture, out average))
+        {
+            return average;
+        }
+
+        RenderTexture target = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+        RenderTexture previous = RenderTexture.active;
+        Graphics.Blit(texture, target);
+        RenderTexture.active = target;
+        Texture2D pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false, true);
+        pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+        pixel.Apply();
+        average = pixel.GetPixel(0, 0);
+        RenderTexture.active = previous;
+        RenderTexture.ReleaseTemporary(target);
+        if (Application.isPlaying) Destroy(pixel); else DestroyImmediate(pixel);
+
+        averages[texture] = average;
+        return average;
+    }
 
     void SetTexture(int id, Texture value) { if (asGlobal) Shader.SetGlobalTexture(id, value); else target.SetTexture(id, value); }
     void SetFloat(int id, float value) { if (asGlobal) Shader.SetGlobalFloat(id, value); else target.SetFloat(id, value); }

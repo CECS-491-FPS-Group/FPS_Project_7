@@ -175,6 +175,7 @@ public static partial class ClimateContentBuilder
             {
                 s.floors = new Vector2Int(1, 2); s.floorHeight = 3f; s.gableChance = 0.85f; s.gablePitch = 0.38f;
                 s.windowSpacing = 3.2f; s.ruin = 0f; s.textureScale = 2.5f;
+                BuildingFinish(s, false, 0.6f, 0.4f, 0.6f, 0.6f, 0.5f, 1f, 0.1f);
                 s.wallMaterials = new[] { plaster, plaster, planks }; s.floorMaterial = floor; s.roofMaterial = roof; s.rubbleMaterial = plaster;
             }));
 
@@ -190,6 +191,7 @@ public static partial class ClimateContentBuilder
                     Ground("rock_face_03", 4f, l => { l.slopeStart = 33f; l.slopeBlend = 4f; l.strength = 2f; l.noiseBreakup = 0.5f; })
                 };
                 s.roadLayer = 2;
+                s.roadWidth = 0.8f; s.roadEdgeNoise = 0.25f; s.roadMarkings = 0.75f; s.roadRuts = 0f; s.roadVerge = 2f; s.roadVergeStrength = 0.45f;
                 s.roadTint = Hex("#7a6a55"); s.roadTintStrength = 0.15f;
                 s.macroScale = 160f; s.macroStrength = 0.14f; s.wetBand = 1.2f; s.wetness = 0.5f;
             });
@@ -220,6 +222,7 @@ public static partial class ClimateContentBuilder
             c.atmosphere.sunColour = Hex("#fff1dc"); c.atmosphere.sunIntensity = 1.7f; c.atmosphere.fogColour = Hex("#a9bccb");
             c.atmosphere.fogDensity = 0.0012f; c.atmosphere.contrast = 10f; c.atmosphere.saturation = 5f;
             c.atmosphere.windStrength = 0.6f;
+            c.atmosphere.cloudShadows = 0.4f; c.atmosphere.cloudCover = 0.45f;
             SkyFromHdri(c.atmosphere, "kloofendal_48d_partly_cloudy_puresky", 25f, 65f);
         });
     }
@@ -259,6 +262,7 @@ public static partial class ClimateContentBuilder
             c.structures = Structures(name, Style(name, s =>
             {
                 s.floors = new Vector2Int(1, 2); s.floorHeight = 3f; s.gableChance = 1f; s.gablePitch = 0.5f; s.windowSpacing = 3f; s.ruin = 0f; s.textureScale = 2.5f;
+                BuildingFinish(s, false, 0.5f, 0.35f, 0.9f, 0f, 0.5f, 1f, 0f);
                 s.wallMaterials = new[] { planks }; s.floorMaterial = floor; s.roofMaterial = roof; s.rubbleMaterial = planks;
             }));
 
@@ -275,6 +279,7 @@ public static partial class ClimateContentBuilder
                     Ground("gray_rocks", 5f, l => { l.strength = 0f; })
                 };
                 s.roadLayer = 6;
+                s.roadWidth = 0.8f; s.roadEdgeNoise = 0.3f; s.roadMarkings = 0.7f; s.roadRuts = 0f; s.roadVerge = 2f; s.roadVergeStrength = 0.45f;
                 s.macroScale = 200f; s.macroStrength = 0.16f;
             });
             c.roadMaterial = RoadMat("road_damaged", 2.6f, 10f, 8f, new Color(0.92f, 0.92f, 0.95f));
@@ -301,6 +306,7 @@ public static partial class ClimateContentBuilder
 
             c.atmosphere.sunColour = Hex("#fff6ea"); c.atmosphere.sunIntensity = 1.7f; c.atmosphere.fogColour = Hex("#b8c8d8");
             c.atmosphere.fogDensity = 0.0009f; c.atmosphere.contrast = 12f; c.atmosphere.windStrength = 0.8f;
+            c.atmosphere.cloudShadows = 0.4f; c.atmosphere.cloudCover = 0.4f;
             SkyFromHdri(c.atmosphere, "pizzo_pernice_puresky", 22f, 60f);
         });
     }
@@ -339,6 +345,7 @@ public static partial class ClimateContentBuilder
             c.structures = Structures(name, Style(name, s =>
             {
                 s.floors = new Vector2Int(1, 1); s.gableChance = 1f; s.gablePitch = 0.55f; s.windowSpacing = 3.4f; s.ruin = 0f; s.textureScale = 2.5f;
+                BuildingFinish(s, false, 0.4f, 0f, 1f, 0f, 0.3f, 1f, 0f);
                 s.wallMaterials = new[] { planks }; s.floorMaterial = floor; s.roofMaterial = roof; s.rubbleMaterial = planks;
             }));
 
@@ -352,6 +359,7 @@ public static partial class ClimateContentBuilder
                     Ground("Ice002", 3.5f, l => { l.shoreBand = 1f; l.strength = 2f; l.smoothness = 1.3f; })
                 };
                 s.roadLayer = 1;
+                s.roadWidth = 0.6f; s.roadEdgeNoise = 0.45f; s.roadMarkings = 0f; s.roadRuts = 0.55f; s.roadVerge = 2.5f; s.roadVergeStrength = 0.25f;
                 s.macroScale = 180f; s.macroStrength = 0.08f; s.wetBand = 0.6f; s.wetness = 0.2f;
             });
             c.roadMaterial = RoadMat("snow_03", 3f, 10f, 8f, Color.white);
@@ -374,6 +382,7 @@ public static partial class ClimateContentBuilder
             c.atmosphere.sunColour = Hex("#f2f6ff"); c.atmosphere.sunIntensity = 1.1f; c.atmosphere.postExposure = -0.2f; c.atmosphere.ambientIntensity = 1.2f;
             c.atmosphere.fogColour = Hex("#d7e0e8"); c.atmosphere.fogDensity = 0.0016f; c.atmosphere.saturation = -10f; c.atmosphere.temperature = -8f;
             c.atmosphere.windStrength = 0.9f;
+            c.atmosphere.cloudShadows = 0f; c.atmosphere.cloudCover = 0.45f;
             SkyFromHdri(c.atmosphere, "snow_field_puresky", 18f, 55f);
         });
     }
@@ -414,6 +423,7 @@ public static partial class ClimateContentBuilder
             {
                 s.floors = new Vector2Int(1, 2); s.gableChance = 0f; s.windowSpacing = 3.4f; s.windowSize = new Vector2(1f, 1.1f); s.windowSill = 1.1f;
                 s.ruin = 0.1f; s.rubblePerFloor = 4; s.textureScale = 2.5f;
+                BuildingFinish(s, true, 0.5f, 0.3f, 0f, 0.8f, 0.15f, 0.9f, 0.15f);
                 s.wallMaterials = new[] { adobe }; s.floorMaterial = floor; s.roofMaterial = adobe; s.rubbleMaterial = adobe;
             }));
 
@@ -426,6 +436,7 @@ public static partial class ClimateContentBuilder
                     Ground("rock_boulder_cracked", 3.5f, l => { l.slopeStart = 30f; l.slopeBlend = 5f; l.strength = 2f; l.tint = new Color(1.05f, 0.95f, 0.85f); })
                 };
                 s.roadLayer = 1;
+                s.roadWidth = 0.6f; s.roadEdgeNoise = 0.45f; s.roadMarkings = 0f; s.roadRuts = 0.8f; s.roadVerge = 2.5f; s.roadVergeStrength = 0.45f;
                 s.macroScale = 220f; s.macroStrength = 0.12f;
             });
             c.roadMaterial = RoadMat("dry_ground_01", 5f, 10f, 8f, new Color(0.95f, 0.9f, 0.85f));
@@ -452,6 +463,7 @@ public static partial class ClimateContentBuilder
 
             c.atmosphere.sunColour = Hex("#fff0d6"); c.atmosphere.sunIntensity = 1.45f; c.atmosphere.postExposure = -0.25f; c.atmosphere.fogColour = Hex("#e3d3b8");
             c.atmosphere.fogDensity = 0.0011f; c.atmosphere.temperature = 8f; c.atmosphere.contrast = 10f; c.atmosphere.saturation = 5f; c.atmosphere.windStrength = 0.4f;
+            c.atmosphere.cloudShadows = 0.2f; c.atmosphere.cloudCover = 0.3f;
             SkyFromHdri(c.atmosphere, "qwantani_noon_puresky", 35f, 70f);
         });
     }
@@ -491,6 +503,7 @@ public static partial class ClimateContentBuilder
             c.structures = Structures(name, Style(name, s =>
             {
                 s.floors = new Vector2Int(1, 2); s.gableChance = 0.9f; s.gablePitch = 0.45f; s.windowSpacing = 3.2f; s.ruin = 0f; s.textureScale = 2.5f;
+                BuildingFinish(s, false, 0.6f, 0.3f, 0.8f, 0f, 0.4f, 1f, 0f);
                 s.wallMaterials = new[] { planks, planks, plaster }; s.floorMaterial = floor; s.roofMaterial = roof; s.rubbleMaterial = planks;
             }));
 
@@ -505,6 +518,7 @@ public static partial class ClimateContentBuilder
                     Ground("mossy_rock", 4f, l => { l.slopeStart = 30f; l.slopeBlend = 5f; l.strength = 2f; l.noiseBreakup = 0.5f; })
                 };
                 s.roadLayer = 3;
+                s.roadWidth = 0.6f; s.roadEdgeNoise = 0.45f; s.roadMarkings = 0f; s.roadRuts = 0.85f; s.roadVerge = 2.5f; s.roadVergeStrength = 0.5f;
                 s.macroScale = 150f; s.macroStrength = 0.12f;
             });
             c.roadMaterial = RoadMat("mud_forest", 2.4f, 10f, 8f, new Color(0.95f, 0.95f, 0.9f));
@@ -534,6 +548,7 @@ public static partial class ClimateContentBuilder
 
             c.atmosphere.sunColour = Hex("#ffefd6"); c.atmosphere.sunIntensity = 1.4f; c.atmosphere.ambientIntensity = 1.1f; c.atmosphere.fogColour = Hex("#9fae9e");
             c.atmosphere.fogDensity = 0.0024f; c.atmosphere.contrast = 8f; c.atmosphere.saturation = -5f; c.atmosphere.windStrength = 0.5f;
+            c.atmosphere.cloudShadows = 0.3f; c.atmosphere.cloudCover = 0.5f;
             SkyFromHdri(c.atmosphere, "kloofendal_28d_misty_puresky", 22f, 60f);
         });
     }
@@ -573,6 +588,7 @@ public static partial class ClimateContentBuilder
             c.structures = Structures(name, Style(name, s =>
             {
                 s.floors = new Vector2Int(1, 2); s.gableChance = 0f; s.windowSize = new Vector2(1f, 1.1f); s.windowSill = 1.1f; s.ruin = 0.15f; s.rubblePerFloor = 5; s.textureScale = 2.5f;
+                BuildingFinish(s, true, 0.5f, 0.3f, 0f, 0.8f, 0.15f, 0.9f, 0.1f);
                 s.wallMaterials = new[] { adobe }; s.floorMaterial = floor; s.roofMaterial = adobe; s.rubbleMaterial = adobe;
             }));
 
@@ -587,6 +603,7 @@ public static partial class ClimateContentBuilder
                     Ground("cliff_side", 7f, l => { l.slopeStart = 32f; l.slopeBlend = 4f; l.strength = 2.2f; l.noiseBreakup = 0.3f; })
                 };
                 s.roadLayer = 1;
+                s.roadWidth = 0.6f; s.roadEdgeNoise = 0.45f; s.roadMarkings = 0f; s.roadRuts = 0.8f; s.roadVerge = 2.5f; s.roadVergeStrength = 0.45f;
                 s.macroScale = 200f; s.macroStrength = 0.14f;
             });
             c.roadMaterial = RoadMat("dry_ground_01", 5f, 10f, 8f, new Color(1f, 0.88f, 0.8f));
@@ -613,6 +630,7 @@ public static partial class ClimateContentBuilder
 
             c.atmosphere.sunColour = Hex("#ffd9a8"); c.atmosphere.sunIntensity = 1.6f; c.atmosphere.fogColour = Hex("#d9b394");
             c.atmosphere.fogDensity = 0.0013f; c.atmosphere.temperature = 12f; c.atmosphere.contrast = 12f; c.atmosphere.saturation = 8f; c.atmosphere.windStrength = 0.45f;
+            c.atmosphere.cloudShadows = 0.25f; c.atmosphere.cloudCover = 0.35f;
             SkyFromHdri(c.atmosphere, "lonely_road_afternoon_puresky", 18f, 45f);
         });
     }
@@ -652,6 +670,7 @@ public static partial class ClimateContentBuilder
             c.structures = Structures(name, Style(name, s =>
             {
                 s.floors = new Vector2Int(1, 1); s.gableChance = 0.7f; s.gablePitch = 0.3f; s.windowSpacing = 3f; s.ruin = 0f; s.textureScale = 2.5f;
+                BuildingFinish(s, false, 0.6f, 0f, 0f, 0.3f, 0.6f, 1f, 0.1f);
                 s.wallMaterials = new[] { walls }; s.floorMaterial = floor; s.roofMaterial = roof; s.rubbleMaterial = walls;
             }));
 
@@ -666,6 +685,7 @@ public static partial class ClimateContentBuilder
                     Ground("seaside_rock", 4f, l => { l.slopeStart = 30f; l.slopeBlend = 5f; l.strength = 2f; })
                 };
                 s.roadLayer = 2;
+                s.roadWidth = 0.6f; s.roadEdgeNoise = 0.45f; s.roadMarkings = 0f; s.roadRuts = 0.75f; s.roadVerge = 2.5f; s.roadVergeStrength = 0.4f;
                 s.macroScale = 150f; s.macroStrength = 0.12f; s.wetBand = 0.8f; s.wetness = 0.4f;
             });
             c.roadMaterial = RoadMat("damp_beach_sand", 2.5f, 10f, 8f, new Color(1f, 0.97f, 0.9f));
@@ -692,6 +712,7 @@ public static partial class ClimateContentBuilder
 
             c.atmosphere.sunColour = Hex("#fff3dd"); c.atmosphere.sunIntensity = 1.7f; c.atmosphere.fogColour = Hex("#bcd8e6");
             c.atmosphere.fogDensity = 0.0011f; c.atmosphere.saturation = 12f; c.atmosphere.contrast = 8f; c.atmosphere.windStrength = 0.7f;
+            c.atmosphere.cloudShadows = 0.35f; c.atmosphere.cloudCover = 0.45f;
             SkyFromHdri(c.atmosphere, "kloofendal_38d_partly_cloudy_puresky", 30f, 70f);
         });
     }
@@ -731,6 +752,7 @@ public static partial class ClimateContentBuilder
             c.structures = Structures(name, Style(name, s =>
             {
                 s.floors = new Vector2Int(1, 1); s.gableChance = 0.5f; s.gablePitch = 0.3f; s.windowSpacing = 3f; s.ruin = 0.3f; s.rubblePerFloor = 4; s.textureScale = 2.5f;
+                BuildingFinish(s, false, 0.4f, 0f, 0.3f, 0.3f, 0.4f, 0.8f, 0f);
                 s.wallMaterials = new[] { walls, planks }; s.floorMaterial = floor; s.roofMaterial = roof; s.rubbleMaterial = planks;
             }));
 
@@ -745,6 +767,7 @@ public static partial class ClimateContentBuilder
                     Ground("mossy_rock", 4f, l => { l.slopeStart = 28f; l.slopeBlend = 5f; l.strength = 2f; })
                 };
                 s.roadLayer = 2;
+                s.roadWidth = 0.6f; s.roadEdgeNoise = 0.45f; s.roadMarkings = 0f; s.roadRuts = 0.85f; s.roadVerge = 2.5f; s.roadVergeStrength = 0.5f;
                 s.macroScale = 120f; s.macroStrength = 0.14f; s.wetBand = 1.5f; s.wetness = 0.65f;
             });
             c.roadMaterial = RoadMat("mud_forest", 2.4f, 10f, 8f, new Color(0.9f, 0.9f, 0.85f));
@@ -772,6 +795,7 @@ public static partial class ClimateContentBuilder
 
             c.atmosphere.sunColour = Hex("#e9e6da"); c.atmosphere.sunIntensity = 1.1f; c.atmosphere.ambientIntensity = 1.2f; c.atmosphere.fogColour = Hex("#7f8a74");
             c.atmosphere.fogDensity = 0.0028f; c.atmosphere.saturation = -15f; c.atmosphere.contrast = 6f; c.atmosphere.temperature = -3f; c.atmosphere.windStrength = 0.4f;
+            c.atmosphere.cloudShadows = 0f; c.atmosphere.cloudCover = 0.45f;
             SkyFromHdri(c.atmosphere, "overcast_soil_puresky", 25f, 60f);
         });
     }
@@ -818,6 +842,7 @@ public static partial class ClimateContentBuilder
             {
                 s.floors = new Vector2Int(2, 5); s.floorHeight = 3.2f; s.gableChance = 0f; s.windowSpacing = 3f; s.windowSize = new Vector2(1.4f, 1.6f);
                 s.windowSill = 0.8f; s.blankWindowChance = 0.1f; s.ruin = 0.55f; s.rubblePerFloor = 8; s.textureScale = 3f;
+                BuildingFinish(s, true, 0.3f, 0.5f, 0f, 0.8f, 0f, 0.9f, 0.6f);
                 s.wallMaterials = new[] { brick, concrete, rebar }; s.floorMaterial = concreteFloor; s.roofMaterial = concreteFloor; s.rubbleMaterial = concrete;
             }));
 
@@ -833,6 +858,7 @@ public static partial class ClimateContentBuilder
                     Ground("mud_forest", 2.4f, l => { l.shoreBand = 1.2f; l.strength = 2f; })
                 };
                 s.roadLayer = 1;
+                s.roadWidth = 0.88f; s.roadEdgeNoise = 0.2f; s.roadMarkings = 0.6f; s.roadRuts = 0f; s.roadVerge = 1.5f; s.roadVergeStrength = 0.5f;
                 s.macroScale = 120f; s.macroStrength = 0.12f;
             });
             c.roadMaterial = RoadMat("road_damaged", 2.6f, 12f, 8f, Color.white);
@@ -864,6 +890,7 @@ public static partial class ClimateContentBuilder
             c.atmosphere.sunColour = Hex("#ffd1a3"); c.atmosphere.sunIntensity = 1.5f; c.atmosphere.fogColour = Hex("#a99886");
             c.atmosphere.fogDensity = 0.0016f; c.atmosphere.saturation = -25f; c.atmosphere.contrast = 15f; c.atmosphere.temperature = 6f;
             c.atmosphere.vignette = 0.25f; c.atmosphere.windStrength = 0.5f;
+            c.atmosphere.cloudShadows = 0.25f; c.atmosphere.cloudCover = 0.55f;
             SkyFromHdri(c.atmosphere, "wasteland_clouds_puresky", 15f, 45f);
         });
     }

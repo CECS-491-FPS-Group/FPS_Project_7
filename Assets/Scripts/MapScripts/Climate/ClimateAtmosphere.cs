@@ -13,10 +13,28 @@ public class ClimateAtmosphere : MonoBehaviour, IWorldCompanion
     public float minimumFarClip = 1600f;
     [Tooltip("Priority of the global post-processing volume this component creates.")]
     public float volumePriority = 50f;
+    [Tooltip("How far sun shadows reach. The project default of 50 m leaves most of a map unshadowed.")]
+    public float shadowDistance = 160f;
+    [Tooltip("Metres covered by one repeat of the cloud shadow pattern.")]
+    public float cloudTileSize = 900f;
+    [Tooltip("Metres per second the cloud shadows drift at full wind.")]
+    public float cloudSpeed = 9f;
 
     Material skyMaterial;
     VolumeProfile profile;
     Volume volume;
+    Texture2D cloudCookie;
+    float cookieStrength = -1f;
+    float cookieCover = -1f;
+    Vector2 cloudOffset;
+    Vector2 cloudDrift;
+    UniversalAdditionalLightData sunData;
+    Camera configuredCamera;
+    UniversalRenderPipelineAsset tunedPipeline;
+    float savedShadowDistance;
+    int savedCascades;
+    int savedShadowResolution;
+    Vector3 savedSplit;
 
     void Awake()
     {
@@ -44,6 +62,12 @@ public class ClimateAtmosphere : MonoBehaviour, IWorldCompanion
 
     void OnDestroy()
     {
+        RestorePipeline();
+        if (sun != null && sun.cookie == cloudCookie)
+        {
+            sun.cookie = null;
+        }
+        GeneratedObjects.Destroy(cloudCookie);
         GeneratedObjects.Destroy(skyMaterial);
         GeneratedObjects.Destroy(profile);
         if (volume != null)
@@ -82,6 +106,8 @@ public class ClimateAtmosphere : MonoBehaviour, IWorldCompanion
         }
 
         ApplySun(settings);
+        ApplyShadows(shadowDistance);
+        ApplyClouds(settings);
         ApplySky(settings);
         ApplyFog(settings);
         ApplyGrading(settings);
@@ -102,6 +128,96 @@ public class ClimateAtmosphere : MonoBehaviour, IWorldCompanion
         light.shadows = LightShadows.Soft;
         light.shadowStrength = Mathf.Clamp01(settings.shadowStrength);
         RenderSettings.sun = light;
+    }
+
+    /// <summary>Sun shadow reach for the active pipeline. The asset's own values come back when this component is destroyed.</summary>
+    public void ApplyShadows(float distance)
+    {
+        UniversalRenderPipelineAsset pipeline = UniversalRenderPipeline.asset;
+        if (pipeline == null)
+        {
+            return;
+        }
+
+        if (tunedPipeline != pipeline)
+        {
+            RestorePipeline();
+            tunedPipeline = pipeline;
+            savedShadowDistance = pipeline.shadowDistance;
+            savedCascades = pipeline.shadowCascadeCount;
+            savedShadowResolution = pipeline.mainLightShadowmapResolution;
+            savedSplit = pipeline.cascade4Split;
+        }
+
+        pipeline.shadowDistance = Mathf.Max(savedShadowDistance, distance);
+        pipeline.shadowCascadeCount = 4;
+        pipeline.mainLightShadowmapResolution = Mathf.Max(savedShadowResolution, 4096);
+        pipeline.cascade4Split = new Vector3(0.07f, 0.2f, 0.47f);
+    }
+
+    void RestorePipeline()
+    {
+        if (tunedPipeline == null)
+        {
+            return;
+        }
+
+        tunedPipeline.shadowDistance = savedShadowDistance;
+        tunedPipeline.shadowCascadeCount = savedCascades;
+        tunedPipeline.mainLightShadowmapResolution = savedShadowResolution;
+        tunedPipeline.cascade4Split = savedSplit;
+        tunedPipeline = null;
+    }
+
+    void ApplyClouds(AtmosphereSettings settings)
+    {
+        Light light = ResolveSun();
+        if (light == null)
+        {
+            return;
+        }
+
+        if (settings.cloudShadows <= 0.01f)
+        {
+            if (light.cookie == cloudCookie)
+            {
+                light.cookie = null;
+            }
+            return;
+        }
+
+        if (cloudCookie == null || !Mathf.Approximately(cookieStrength, settings.cloudShadows) || !Mathf.Approximately(cookieCover, settings.cloudCover))
+        {
+            GeneratedObjects.Destroy(cloudCookie);
+            cloudCookie = CloudShadowTexture.Build(256, settings.cloudCover, settings.cloudShadows);
+            cookieStrength = settings.cloudShadows;
+            cookieCover = settings.cloudCover;
+        }
+
+        light.cookie = cloudCookie;
+        sunData = light.GetComponent<UniversalAdditionalLightData>();
+        if (sunData == null)
+        {
+            sunData = light.gameObject.AddComponent<UniversalAdditionalLightData>();
+        }
+        sunData.lightCookieSize = Vector2.one * Mathf.Max(50f, cloudTileSize);
+
+        float heading = settings.sunAzimuth * Mathf.Deg2Rad + 1.1f;
+        cloudDrift = new Vector2(Mathf.Cos(heading), Mathf.Sin(heading)) * cloudSpeed * Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(settings.windStrength));
+    }
+
+    void LateUpdate()
+    {
+        if (sunData != null && sun != null && sun.cookie == cloudCookie && cloudCookie != null)
+        {
+            cloudOffset += cloudDrift * Time.deltaTime;
+            sunData.lightCookieOffset = cloudOffset;
+        }
+
+        if (profile != null && Camera.main != configuredCamera)
+        {
+            ApplyCamera();
+        }
     }
 
     Light ResolveSun()
@@ -284,6 +400,7 @@ public class ClimateAtmosphere : MonoBehaviour, IWorldCompanion
     void ApplyCamera()
     {
         Camera camera = Camera.main;
+        configuredCamera = camera;
         if (camera == null)
         {
             return;
@@ -298,6 +415,11 @@ public class ClimateAtmosphere : MonoBehaviour, IWorldCompanion
         if (data != null)
         {
             data.renderPostProcessing = true;
+            if (data.antialiasing == AntialiasingMode.None)
+            {
+                data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                data.antialiasingQuality = AntialiasingQuality.High;
+            }
         }
     }
 }

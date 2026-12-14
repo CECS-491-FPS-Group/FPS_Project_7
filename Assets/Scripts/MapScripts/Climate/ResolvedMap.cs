@@ -81,7 +81,12 @@ public sealed class ResolvedMap
             layout = Object.Instantiate(template);
             layout.name = "Runtime Layout (" + recipe + ")";
             layout.hideFlags = HideFlags.DontSave;
-            layout.poiCount = Mathf.Max(2, parameters.Int(MapParam.PoiCount));
+            // Climates are tuned for a ReferenceGridSize world; smaller worlds get proportionally fewer, closer points of interest.
+            float scale = Mathf.Min(1f, world.gridSize / (float)WorldSettings.ReferenceGridSize);
+            int pois = parameters.Int(MapParam.PoiCount);
+            layout.poiCount = scale < 1f ? Mathf.Max(Mathf.Min(pois, 4), Mathf.RoundToInt(pois * scale)) : Mathf.Max(2, pois);
+            layout.minPoiSpacing *= scale;
+            layout.edgeInset *= scale;
             layout.extraRoadLinks = Mathf.Max(0, parameters.Int(MapParam.ExtraRoadLinks));
             layout.roadCurveJitter = Mathf.Clamp(parameters[MapParam.RoadCurveJitter], 0f, 0.5f);
             layout.plotsPerPoi = Mathf.Max(0, parameters.Int(MapParam.PlotsPerPoi));

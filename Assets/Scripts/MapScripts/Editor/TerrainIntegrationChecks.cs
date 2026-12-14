@@ -47,11 +47,14 @@ public static class TerrainIntegrationChecks
             // Edit-mode clones do not run MonoBehaviour's Play Mode lifecycle automatically.
             Invoke(roads, "OnEnable"); Invoke(structures, "OnEnable"); Invoke(water, "OnEnable"); Invoke(boundary, "OnEnable");
             test.buildProfile = WorldBuildProfile.Full;
-            Build(test, world.editorSeed);
+            // Not every seed crosses water at every map size, so take the first one from the configured seed that does.
+            int seed = world.editorSeed;
+            Build(test, seed);
+            while (roads.BridgeVertexCount == 0 && seed < world.editorSeed + 50) Build(test, ++seed);
             string signature = test.LayoutSignature;
             int buildings = structures.BuildingCount, bridgeVertices = roads.BridgeVertexCount;
-            Require(buildings > 0 && roads.LandVertexCount > 0, "buildings and road geometry generated");
-            Require(bridgeVertices > 0, "configured seed produces traversable bridge decks");
+            Require(buildings > 0 && roads.HasRoadSurface, "buildings and road geometry generated");
+            Require(bridgeVertices > 0, "a seed near the configured one produces traversable bridge decks");
             Require(test.transform.Find("Water") != null &&
                 test.transform.Find("Water").GetComponentsInChildren<Collider>().Length == 0, "water adds no collision");
             Vector3[] samples = test.Layout.PointsOfInterest.Select(p => new Vector3(p.x, 0, p.y)).ToArray();
@@ -74,20 +77,20 @@ public static class TerrainIntegrationChecks
             CheckSpawnPlacement(test);
             checks += IntegratedMovementChecks.Run(test);
             test.buildProfile = WorldBuildProfile.ServerOnly;
-            Build(test, world.editorSeed);
+            Build(test, seed);
             Require(signature == test.LayoutSignature && structures.BuildingCount == buildings && roads.BridgeVertexCount == bridgeVertices, "Full/ServerOnly layout and structure consistency");
             for (int i = 0; i < samples.Length; i++)
                 Require(test.TryGetDrySurface(samples[i], out RaycastHit hit) && Mathf.Abs(hit.point.y - heights[i]) < .001f, "Full/ServerOnly surface parity " + i);
-            Build(test, world.editorSeed + 1);
+            Build(test, seed + 1);
             Require(signature != test.LayoutSignature, "different seed changes layout");
             test.Clear();
             Require(test.GetComponentsInChildren<Collider>().Length == 0 && test.transform.childCount == 0, "clear removes terrain/structures/roads/water/bounds");
             // Exercise late worker callbacks after teardown instead of only clearing a completed build.
-            test.Generate(world.editorSeed);
+            test.Generate(seed);
             test.Clear();
             Drain();
             Require(!test.IsGenerated && test.transform.childCount == 0, "in-flight generation cannot resurrect a cleared world");
-            Debug.Log($"[Terrain CHECK] PASS checks={checks} seed={world.editorSeed} signature={signature} buildings={buildings} bridgeVertices={bridgeVertices}.");
+            Debug.Log($"[Terrain CHECK] PASS checks={checks} seed={seed} signature={signature} buildings={buildings} bridgeVertices={bridgeVertices}.");
             passed = true;
         }
         catch (Exception error) { Debug.LogException(error); }

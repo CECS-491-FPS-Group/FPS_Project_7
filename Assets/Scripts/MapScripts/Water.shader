@@ -90,28 +90,36 @@ Shader "Custom/Water"
                             lerp(WaterHash(i + float2(0, 1)), WaterHash(i + float2(1, 1)), u.x), u.y);
             }
 
-            // Height of a few travelling waves plus noise, used only for its slope.
-            float WaveHeight(float2 p, float t)
+            // A wave band fades out once it is smaller than a few pixels, so distant water goes calm instead of sparkling.
+            float Band(float2 p, float wavelength, float2 drift, float amplitude, float footprint)
             {
+                float visible = saturate(1.0 - footprint * 3.0 / wavelength);
+                return (WaterNoise(p / wavelength + drift) - 0.5) * amplitude * visible;
+            }
+
+            // Wave height in metres from drifting noise bands, warped so no pattern repeats. Used only for its slope.
+            float WaveHeight(float2 p, float t, float footprint)
+            {
+                p += float2(WaterNoise(p * 0.011 + 3.1), WaterNoise(p * 0.011 + 17.7)) * 34.0;
                 float h = 0;
-                h += sin(dot(p, float2(0.83, 0.55)) * 0.9 + t * 1.1) * 0.5;
-                h += sin(dot(p, float2(-0.42, 0.91)) * 1.7 + t * 1.6) * 0.25;
-                h += sin(dot(p, float2(0.97, -0.24)) * 3.1 + t * 2.3) * 0.12;
-                h += (WaterNoise(p * 2.0 + t * 0.35) - 0.5) * 0.35;
-                h += (WaterNoise(p * 5.3 - t * 0.6) - 0.5) * 0.12;
+                h += Band(p, 41.0, t * float2(0.05, 0.03), 1.5, footprint);
+                h += Band(p, 15.0, t * float2(-0.09, 0.07), 0.62, footprint);
+                h += Band(p, 5.3, t * float2(0.16, -0.12), 0.26, footprint);
+                h += Band(p, 1.9, t * float2(-0.3, -0.22), 0.1, footprint);
+                h += Band(p, 0.7, t * float2(0.45, 0.4), 0.036, footprint);
                 return h;
             }
 
-            float3 WaveNormal(float3 positionWS)
+            float3 WaveNormal(float3 positionWS, float footprint)
             {
-                float2 p = positionWS.xz / max(_WaveScale, 0.1);
+                float2 p = positionWS.xz * (9.0 / max(_WaveScale, 0.1));
                 float t = _Time.y * _WaveSpeed;
-                float e = 0.05;
-                float h = WaveHeight(p, t);
-                float hx = WaveHeight(p + float2(e, 0), t);
-                float hz = WaveHeight(p + float2(0, e), t);
-                float3 n = float3(-(hx - h) / e, 1.0 / max(_WaveStrength, 0.01), -(hz - h) / e);
-                return normalize(n);
+                float e = max(0.1, footprint);
+                float h = WaveHeight(p, t, footprint);
+                float hx = WaveHeight(p + float2(e, 0), t, footprint);
+                float hz = WaveHeight(p + float2(0, e), t, footprint);
+                float slope = _WaveStrength * 2.4;
+                return normalize(float3(-(hx - h) / e * slope, 1.0, -(hz - h) / e * slope));
             }
 
             Varyings vert(Attributes IN)
@@ -127,7 +135,9 @@ Shader "Custom/Water"
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float3 normalWS = WaveNormal(IN.positionWS);
+                float footprint = max(length(ddx(IN.positionWS.xz)), length(ddy(IN.positionWS.xz)));
+                float3 normalWS = WaveNormal(IN.positionWS, footprint);
+                float smoothness = lerp(_Smoothness, 0.74, saturate(footprint / 1.2));
                 float3 viewWS = GetWorldSpaceNormalizeViewDir(IN.positionWS);
                 float2 screenUV = IN.screenPos.xy / IN.screenPos.w;
 
@@ -152,12 +162,12 @@ Shader "Custom/Water"
 
                 float fresnel = pow(1.0 - saturate(dot(normalWS, viewWS)), 5.0) * 0.96 + 0.04;
                 float3 reflectDir = reflect(-viewWS, normalWS);
-                float3 reflection = GlossyEnvironmentReflection(reflectDir, PerceptualSmoothnessToPerceptualRoughness(_Smoothness), 1.0);
+                float3 reflection = GlossyEnvironmentReflection(reflectDir, PerceptualSmoothnessToPerceptualRoughness(smoothness), 1.0);
 
                 Light mainLight = GetMainLight(TransformWorldToShadowCoord(IN.positionWS));
                 float3 halfDir = normalize(mainLight.direction + viewWS);
-                float specPower = exp2(10.0 * _Smoothness + 1.0);
-                float specular = pow(saturate(dot(normalWS, halfDir)), specPower) * (specPower + 2.0) / 8.0;
+                float specPower = exp2(10.0 * smoothness + 1.0);
+                float specular = min(pow(saturate(dot(normalWS, halfDir)), specPower) * (specPower + 2.0) / 8.0, 24.0);
                 float3 sunGlint = mainLight.color * specular * mainLight.shadowAttenuation;
 
                 float3 lit = body * (mainLight.color * saturate(mainLight.direction.y) * 0.35 + SampleSH(float3(0, 1, 0)) * 0.65);

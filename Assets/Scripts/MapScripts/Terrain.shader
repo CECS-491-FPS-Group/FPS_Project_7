@@ -6,7 +6,8 @@ Shader "Custom/TerrainURP"
     //   _NormalArray  RG tangent-space normal (BC5, OpenGL convention)
     // Each layer is weighted by a height band, a slope band, an optional shore band and world noise,
     // then layers are blended by their height maps so rock shows between grass instead of fading.
-    // Roads and building pads ride in vertex colour red and are painted with _RoadLayer.
+    // Building pads ride in vertex colour red and are painted with _RoadLayer.
+    // Roads are painted from _RoadField (RoadSurfaceField): metres to the centreline, signed offset across, dash phase, lane-detail mask.
     Properties
     {
         _RoadEdgeStart ("Road Edge Start", Range(0, 1)) = 0.25
@@ -54,6 +55,17 @@ Shader "Custom/TerrainURP"
         float  _HeightBlendDepth;
         float4 _Macro;                   // 1/scale, strength
         float4 _Wet;                     // band (m), strength
+
+        float4 _RoadFieldRect;           // world min xz, 1 / world size
+        float4 _RoadFieldInfo;           // half width (m), enabled, 1 / texture metres, smoothness scale
+        float4 _RoadShape;               // painted width share, edge raggedness (m), verge (m), verge strength
+        float4 _RoadStyle;               // lane markings, wheel ruts
+        float4 _RoadColour;
+
+        TEXTURE2D(_RoadField);
+        TEXTURE2D(_RoadBaseMap);
+        TEXTURE2D(_RoadNormalMap);
+        TEXTURE2D(_RoadARMMap);
 
         TEXTURE2D_ARRAY(_AlbedoArray);
         SAMPLER(sampler_AlbedoArray);
@@ -222,6 +234,10 @@ Shader "Custom/TerrainURP"
             blend /= max(blend.x + blend.y + blend.z, 1e-4);
             bool flat = normalWS.y >= _TriplanarThreshold;
 
+            float2 pixelDx = ddx(positionWS.xz);
+            float2 pixelDy = ddy(positionWS.xz);
+            float pixelMetres = max(length(pixelDx), length(pixelDy));
+
             float viewDistance = distance(positionWS, GetCameraPositionWS());
             float farBlend = saturate((viewDistance - _FarTilingDistance) / (_FarTilingDistance * 2.0));
 
@@ -292,7 +308,7 @@ Shader "Custom/TerrainURP"
             height /= total;
             float3 finalNormal = normalize(normalSum);
 
-            // Road shoulders and building pads.
+            // Building pads and yards.
             int roadLayer = (int)_RoadLayer;
             float roadMask = smoothstep(_RoadEdgeStart, max(_RoadEdgeEnd, _RoadEdgeStart + 1e-4), surfaceMask);
             [branch]
@@ -304,6 +320,69 @@ Shader "Custom/TerrainURP"
                 finalNormal = normalize(lerp(finalNormal, road.normalWS, roadMask));
                 smoothness = lerp(smoothness, saturate((1.0 - road.roughness) * _LayerParams[roadLayer].y), roadMask);
                 height = lerp(height, road.albedoHeight.a, roadMask);
+            }
+
+            [branch]
+            if (_RoadFieldInfo.y > 0.5)
+            {
+                float4 field = SAMPLE_TEXTURE2D_LOD(_RoadField, sampler_LinearClamp, (positionWS.xz - _RoadFieldRect.xy) * _RoadFieldRect.zw, 0);
+                float halfWidth = _RoadFieldInfo.x * (_RoadShape.x > 0.01 ? _RoadShape.x : 1.0);
+
+                [branch]
+                if (field.r < halfWidth + _RoadShape.y + _RoadShape.z + 1.0 && aboveWater > -0.3)
+                {
+                    float lateral = abs(field.g);
+                    float lane = field.a;
+                    float coarse = Fbm2(positionWS.xz * 0.23);
+                    float fine = Fbm2(positionWS.xz * 1.9);
+                    float ragged = field.r + (coarse * 0.35 + fine * 0.65) * _RoadShape.y;
+                    float soft = max(pixelMetres, 0.05) + _RoadShape.y * 0.25;
+                    float core = 1.0 - smoothstep(halfWidth - soft, halfWidth + soft, ragged);
+
+                    float verge = (1.0 - smoothstep(halfWidth, halfWidth + max(_RoadShape.z, 0.01), ragged)) * _RoadShape.w;
+                    float luma = dot(albedo, float3(0.3, 0.59, 0.11));
+                    albedo = lerp(albedo, _RoadTint.rgb * (0.5 + luma * 1.7), verge * saturate(0.65 + coarse * 0.5));
+
+                    // Dirt tracks: two worn wheel lines with the ground showing through between and beside them.
+                    float wheel = 1.0 - smoothstep(0.5, 1.15, abs(lateral - halfWidth * 0.45));
+                    float worn = lerp(0.3, 1.0, max(wheel, 1.0 - lane));
+                    float cover = smoothstep(0.36, 0.6, worn * 0.75 + (Fbm2(positionWS.xz * 3.7) * 0.5 + 0.5) * 0.25);
+                    core *= lerp(1.0, cover, _RoadStyle.y);
+
+                    float invTile = _RoadFieldInfo.z;
+                    float2 uv = positionWS.xz * invTile;
+                    float2 du = pixelDx * invTile;
+                    float2 dv = pixelDy * invTile;
+                    float4 near = SAMPLE_TEXTURE2D_GRAD(_RoadBaseMap, sampler_AlbedoArray, uv, du, dv);
+                    float4 far = SAMPLE_TEXTURE2D_GRAD(_RoadBaseMap, sampler_AlbedoArray, uv * _FarTilingScale + 0.37, du * _FarTilingScale, dv * _FarTilingScale);
+                    float3 arm = SAMPLE_TEXTURE2D_GRAD(_RoadARMMap, sampler_AlbedoArray, uv, du, dv).rgb;
+                    float3 tn = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_RoadNormalMap, sampler_AlbedoArray, uv, du, dv), 1.0);
+
+                    float3 roadAlbedo = lerp(near.rgb, far.rgb, farBlend * (0.55 + 0.25 * macroNoise)) * _RoadColour.rgb;
+                    float roadLuma = dot(roadAlbedo, float3(0.3, 0.59, 0.11));
+                    // Asphalt reads greyer than its photo; packed earth never goes much darker than the ground it was worn from.
+                    roadAlbedo = lerp(roadAlbedo, roadLuma.xxx, 0.45 * step(0.01, _RoadStyle.x));
+                    roadAlbedo *= lerp(1.0, clamp(luma * 0.8 / max(roadLuma, 0.02), 1.0, 6.0), _RoadStyle.y);
+                    roadAlbedo = lerp(roadAlbedo, albedo * 0.82, 0.35 * _RoadStyle.y);
+                    roadAlbedo *= 1.0 - 0.18 * wheel * lane * (1.0 - _RoadStyle.y);
+                    float roadSmoothness = saturate((1.0 - arm.g) * _RoadFieldInfo.w);
+
+                    // Lane paint thins out with distance instead of shimmering.
+                    float lineSoft = max(pixelMetres, 0.015);
+                    float thin = saturate(0.35 / max(pixelMetres, 1e-3));
+                    float centreLine = (1.0 - smoothstep(0.08 - lineSoft, 0.08 + lineSoft, lateral)) * smoothstep(0.45, 0.55, field.b);
+                    float edgeLine = 1.0 - smoothstep(0.07 - lineSoft, 0.07 + lineSoft, abs(field.r - (halfWidth - 0.55)));
+                    float paint = max(centreLine, edgeLine) * lane * _RoadStyle.x * thin;
+                    paint *= saturate(0.35 + 0.65 * smoothstep(-0.45, 0.35, fine + coarse * 0.6)) * smoothstep(0.25, 0.5, arm.r + 0.15);
+                    roadAlbedo = lerp(roadAlbedo, float3(0.74, 0.73, 0.68), paint);
+                    roadSmoothness = lerp(roadSmoothness, 0.45, paint * 0.6);
+
+                    float3 roadNormal = normalize(float3(tn.x + normalWS.x, abs(normalWS.y) * tn.z, tn.y + normalWS.z));
+                    albedo = lerp(albedo, roadAlbedo, core);
+                    finalNormal = normalize(lerp(finalNormal, roadNormal, core));
+                    smoothness = lerp(smoothness, roadSmoothness, core);
+                    height = lerp(height, arm.r, core);
+                }
             }
 
             // Low-frequency brightness and hue drift hides texture repetition over hundreds of metres.
@@ -340,6 +419,7 @@ Shader "Custom/TerrainURP"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ LIGHTMAP_ON
             #pragma shader_feature_local _TERRAIN_DEBUG

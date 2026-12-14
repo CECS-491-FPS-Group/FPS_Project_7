@@ -64,6 +64,14 @@ public static class MapCaptureTool
         EditorApplication.Exit(exit);
     }
 
+    /// <summary>The match world settings, or the asset named by -mapWorld.</summary>
+    static string WorldSettingsFromCommandLine()
+    {
+        string[] args = System.Environment.GetCommandLineArgs();
+        int index = System.Array.IndexOf(args, "-mapWorld");
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : WorldSettingsPath;
+    }
+
     static string DefaultOutput()
     {
         return Path.GetFullPath(Path.Combine(Application.dataPath, "../Logs/MapCaptures"));
@@ -167,7 +175,7 @@ public static class MapCaptureTool
         GameObject generatorObject = new GameObject("Map Generator");
         generatorObject.transform.SetParent(rig.Root.transform);
         TerrainGenerator generator = generatorObject.AddComponent<TerrainGenerator>();
-        generator.worldSettings = AssetDatabase.LoadAssetAtPath<WorldSettings>(WorldSettingsPath);
+        generator.worldSettings = AssetDatabase.LoadAssetAtPath<WorldSettings>(WorldSettingsFromCommandLine());
         generator.meshSettings = AssetDatabase.LoadAssetAtPath<MeshSettings>(MeshSettingsPath);
         generator.heightMapSettings = AssetDatabase.LoadAssetAtPath<HeightMapSettings>(HeightSettingsPath);
         generator.mapMaterial = AssetDatabase.LoadAssetAtPath<Material>(TerrainMaterialPath);
@@ -217,9 +225,54 @@ public static class MapCaptureTool
             shots.Add(new KeyValuePair<string, Pose>("poi", new Pose(stand, Quaternion.LookRotation(target - stand))));
         }
 
+        if (layout != null && layout.Roads != null && layout.Roads.RoadCount > 0)
+        {
+            RoadNetwork roads = layout.Roads;
+            Vector3[] points = roads.Points;
+            int best = 0;
+            int bestCount = 0;
+            Dictionary<Vector2Int, int> ends = new Dictionary<Vector2Int, int>();
+            Vector3 junction = points[0];
+            int junctionDegree = 0;
+            for (int road = 0; road < roads.RoadCount; road++)
+            {
+                int first;
+                int count;
+                roads.GetRoad(road, out first, out count);
+                if (count > bestCount && !roads.IsBridgePoint(first + count / 2))
+                {
+                    bestCount = count;
+                    best = first;
+                }
+                foreach (int end in new[] { first, first + count - 1 })
+                {
+                    Vector2Int key = new Vector2Int(Mathf.RoundToInt(points[end].x), Mathf.RoundToInt(points[end].z));
+                    int degree;
+                    ends.TryGetValue(key, out degree);
+                    ends[key] = ++degree;
+                    if (degree > junctionDegree)
+                    {
+                        junctionDegree = degree;
+                        junction = points[end];
+                    }
+                }
+            }
+
+            Vector3 on = points[best + bestCount / 2];
+            Vector3 ahead = points[Mathf.Min(best + bestCount / 2 + 3, best + bestCount - 1)];
+            Vector3 eye = Ground(generator, new Vector2(on.x, on.z)) + Vector3.up * 1.7f;
+            shots.Add(new KeyValuePair<string, Pose>("road", new Pose(eye, Quaternion.LookRotation(Ground(generator, new Vector2(ahead.x, ahead.z)) + Vector3.up * 1.2f - eye))));
+
+            Vector3 node = Ground(generator, new Vector2(junction.x, junction.z));
+            Vector3 above = node + new Vector3(26f, 24f, -26f);
+            shots.Add(new KeyValuePair<string, Pose>("junction", new Pose(above, Quaternion.LookRotation(node - above))));
+            Vector3 low = Ground(generator, new Vector2(junction.x - 16f, junction.z - 9f)) + Vector3.up * 1.7f;
+            shots.Add(new KeyValuePair<string, Pose>("junction_ground", new Pose(low, Quaternion.LookRotation(node + Vector3.up * 0.5f - low))));
+        }
+
         // Open country: the flattest dry spot well away from roads, looking across the map.
         DeterministicRandom rng = new DeterministicRandom((uint)seed * 31u + 7u);
-        Vector2 best = world.center;
+        Vector2 open = world.center;
         float bestScore = float.MinValue;
         List<int> buffer = new List<int>();
         for (int i = 0; i < 300; i++)
@@ -244,11 +297,11 @@ public static class MapCaptureTool
             if (score > bestScore)
             {
                 bestScore = score;
-                best = candidate;
+                open = candidate;
             }
         }
-        Vector3 field = Ground(generator, best) + Vector3.up * 1.7f;
-        Vector3 across = Ground(generator, Vector2.Lerp(best, world.center, 0.5f)) + Vector3.up * 4f;
+        Vector3 field = Ground(generator, open) + Vector3.up * 1.7f;
+        Vector3 across = Ground(generator, Vector2.Lerp(open, world.center, 0.5f)) + Vector3.up * 4f;
         shots.Add(new KeyValuePair<string, Pose>("field", new Pose(field, Quaternion.LookRotation(across - field))));
 
         Vector3 down = field + (across - field).normalized * 2f;

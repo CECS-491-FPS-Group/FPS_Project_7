@@ -9,8 +9,12 @@ public enum WorldBuildProfile
 [CreateAssetMenu(menuName = "Map/World Settings")]
 public class WorldSettings : UpdatableData
 {
+    /// <summary>Grid size the climates' layouts were tuned for.</summary>
+    public const int ReferenceGridSize = 5;
+
     [Min(1)]
-    public int gridSize = 5;
+    [Tooltip("Chunks along each side. One chunk is about 196 m, so 5 is 980 m, 3 is 588 m and 2 is 392 m.")]
+    public int gridSize = ReferenceGridSize;
 
     [Tooltip("Seed used when nothing supplies one at runtime. The server overrides this per match.")]
     public int editorSeed = 1;
