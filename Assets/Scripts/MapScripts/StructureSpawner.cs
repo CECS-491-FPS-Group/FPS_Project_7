@@ -55,6 +55,11 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
         }
     }
 
+    void OnDestroy()
+    {
+        Clear();
+    }
+
     public void Build()
     {
         Clear();

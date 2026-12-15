@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -322,7 +323,7 @@ public static class MultiplayerMenuChecks
         var serverHost = InstanceFinder.ServerManager.Clients.Values.Single(c => c.IsLocalClient);
         var spawner = Find<GameplayPlayerSpawner>();
         await Until(() => serverHost.Scenes.Contains(map.gameObject.scene) &&
-            Field<System.Collections.Generic.Dictionary<NetworkConnection, int>>(spawner, "_terrainReady")
+            Field<Dictionary<NetworkConnection, int>>(spawner, "_terrainReady")
                 .TryGetValue(serverHost, out int seed) && seed == map.generator.Seed, "scene and correct seed reported");
         // A report for a previous round must not unlock this one, even with the correct fingerprint.
         Call(map, "OnBuilt", serverHost, new MapNetworkSync.MapBuiltMessage
@@ -464,10 +465,22 @@ public static class MultiplayerMenuChecks
             var timer = Find<RoundTimer>();
             await Until(() => timer.gameLength == 720 && timer.preGameLength == 15 && timer.postGameLength == 15,
                 "locked selection reaches the production round with unchanged outer phases");
+            // Keep references to runtime assets only. Their GameObjects disappearing on
+            // scene unload does not guarantee Unity destroyed the meshes and road field.
+            var roads = map.GetComponent<RoadMeshBuilder>();
+            var generated = new List<Object>
+            {
+                Field<Texture2D>(roads, "surfaceField"),
+                Field<Mesh>(map.GetComponent<WaterSurface>(), "mesh")
+            };
+            generated.AddRange(Field<List<Mesh>>(roads, "builtMeshes"));
+            generated.AddRange(Field<List<Mesh>>(map.GetComponent<StructureSpawner>(), "builtMeshes"));
+            if (generated.All(asset => asset == null)) throw new Exception("No generated assets to check");
             Find<GameplayPlayerSpawner>().ReturnToLobby();
             await Until(() => Find<NetworkLobbyUI>()?.IsClientInitialized == true &&
                 Find<NetworkLobbyUI>().playerSlots[0].text == "<Host> North" && mp.Transports[0].GetMaximumClients() == 4,
                 "LAN cap and identity survive lobby recreation");
+            await Until(() => generated.All(asset => asset == null), "scene unload releases generated meshes and road texture", 5);
             await Until(() => Find<NetworkLobbyUI>().MatchMinutes == 12 &&
                 Field<Button>(Find<NetworkLobbyUI>(), "_shorter").interactable, "same lobby retains and unlocks duration");
 
