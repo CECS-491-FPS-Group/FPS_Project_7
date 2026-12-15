@@ -38,9 +38,4 @@ public class MainMenuButtons : MonoBehaviour
     {
         SceneManager.LoadScene("LobbyScene_v1");
     }
-
-    public void OpenMainMenu()
-    {
-        ClientDisconnectRecovery.ReturnToMenu();
-    }
 }
