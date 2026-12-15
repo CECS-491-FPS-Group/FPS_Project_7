@@ -440,7 +440,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 60.000008, y: 84.999954}
+  m_AnchoredPosition: {x: 60.000008, y: 0}
   m_SizeDelta: {x: 36, y: 24}
   m_Pivot: {x: 1, y: 0.5}
 --- !u!114 &67769984
@@ -2297,7 +2297,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 60.000008, y: 42.499947}
+  m_AnchoredPosition: {x: 60.000008, y: 0}
   m_SizeDelta: {x: 36, y: 24}
   m_Pivot: {x: 1, y: 0.5}
 --- !u!114 &673357846
@@ -3164,6 +3164,7 @@ MonoBehaviour:
   readyButtonImage: {fileID: 1339364881}
   readyButtonText: {fileID: 810421356}
   startGameButton: {fileID: 415294518}
+  clientSceneReadyTimeoutSeconds: 15
   maximumReportedPing: 60000
   maximumPlayers: 4
 --- !u!4 &885133746
@@ -5172,7 +5173,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 60.000008, y: 127.499954}
+  m_AnchoredPosition: {x: 60.000008, y: 0}
   m_SizeDelta: {x: 36, y: 24}
   m_Pivot: {x: 1, y: 0.5}
 --- !u!114 &1575221337
