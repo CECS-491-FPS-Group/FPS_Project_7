@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class WeaponVisuals : MonoBehaviour
@@ -9,16 +8,65 @@ public class WeaponVisuals : MonoBehaviour
     public GameObject rifle;
     public GameObject shotgun;
 
+    [Header("Pistol Customization")]
+    public GameObject pistolScope;
+
+    private bool scopeEquipped;
+
+    public bool ScopeEquipped => scopeEquipped;
+
+    public void TogglePistolScope()
+    {
+        scopeEquipped = !scopeEquipped;
+
+        UpdateScope();
+        SaveCustomization();
+    }
+
+    private void UpdateScope()
+    {
+        if (pistolScope != null)
+            pistolScope.SetActive(scopeEquipped);
+    }
+
+    void Start()
+    {
+        if (shooter == null || !shooter.IsOwner)
+            return;
+
+        WeaponSaveData data = WeaponSaveManager.Load();
+
+        scopeEquipped = data.pistolScopeEquipped;
+
+        UpdateScope();
+    }
+
+    private bool customizationLoaded;
+
     void Update()
     {
         if (shooter == null)
             return;
 
-        bool show = shooter.IsClientInitialized && shooter.IsOwner;
-        int selected = shooter.SelectedWeaponIndex;
+        if (!customizationLoaded &&
+            shooter.IsClientInitialized &&
+            shooter.IsOwner)
+        {
+            customizationLoaded = true;
 
-        sidearm.SetActive(show && selected == 0);
-        rifle.SetActive(show && selected == 1);
-        shotgun.SetActive(show && selected == 2);
+            scopeEquipped =
+                WeaponSaveManager.Load().pistolScopeEquipped;
+
+            UpdateScope();
+        }
+    }
+
+    private void SaveCustomization()
+    {
+        WeaponSaveData data = WeaponSaveManager.Load();
+
+        data.pistolScopeEquipped = scopeEquipped;
+
+        WeaponSaveManager.Save(data);
     }
 }
