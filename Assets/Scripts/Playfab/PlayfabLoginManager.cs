@@ -8,25 +8,33 @@ public class PlayfabLoginManager : MonoBehaviour
 {
     public static PlayfabLoginManager Instance { get; private set; }
     public GameObject loginToast;
+
     // Runtime-only. Never serialize credentials into a prefab or a network message.
     public LoginResult login { get; private set; }
     public bool loggedIn => login != null;
     public string username => login?.InfoResultPayload?.PlayerProfile?.DisplayName;
+
     internal event System.Action DisplayNameAvailable;
     private int _loginAttempt;
 
     private void Awake()
     {
-        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         Instance = this;
     }
 
     private void OnDestroy()
     {
-        if (Instance == this) Instance = null;
+        if (Instance == this)
+            Instance = null;
     }
 
-    // Unused custom-ID experiment. The active menu requires email login.
+    // Unused custom-ID experiment.
     void LoginCustomId()
     {
         var request = new LoginWithCustomIDRequest
@@ -34,11 +42,14 @@ public class PlayfabLoginManager : MonoBehaviour
             CustomId = SystemInfo.deviceUniqueIdentifier,
             CreateAccount = true
         };
-        PlayFabClientAPI.LoginWithCustomID(request, OnCustomIdLoginSuccess, OnError);
+
+        PlayFabClientAPI.LoginWithCustomID(
+            request,
+            OnCustomIdLoginSuccess,
+            OnError
+        );
     }
 
-    // if the user logs in with a custom ID, they don't have a username.
-    // they'll set one when creating their actual account info.
     void OnCustomIdLoginSuccess(LoginResult result)
     {
         login = result;
@@ -49,123 +60,196 @@ public class PlayfabLoginManager : MonoBehaviour
     {
         Debug.Log("Error when logging in!");
         Debug.Log(error.GenerateErrorReport());
+
         showToast("Error when attempting request!");
         showToast(error.GenerateErrorReport());
     }
 
-    // these 3 functions handle creating a new account with an email and password
+    // Register a new account
     public void RegisterEmail(string email, string password, string displayName)
     {
-        var request = new RegisterPlayFabUserRequest{
+        var request = new RegisterPlayFabUserRequest
+        {
             Email = email,
             Password = password,
             DisplayName = displayName,
             RequireBothUsernameAndEmail = false
         };
-        PlayFabClientAPI.RegisterPlayFabUser(request, OnRegisterSuccess, OnRegisterError);
+
+        PlayFabClientAPI.RegisterPlayFabUser(
+            request,
+            OnRegisterSuccess,
+            OnRegisterError
+        );
     }
 
     void OnRegisterSuccess(RegisterPlayFabUserResult result)
     {
         if (this == null) return;
+
         showToast("Account successfully created!\nPlease login using your new account info");
     }
 
     void OnRegisterError(PlayFabError error)
     {
         if (this == null) return;
+
         showToast("Error when registering!\nDoes this account already exist?");
         OnError(error);
     }
 
-    // these functions handle logging into an already existing account
+    // Login to an existing account
     public void LoginEmail(string email, string password, AccountLoginRegister loginManager)
     {
         var request = new LoginWithEmailAddressRequest
         {
             Email = email,
             Password = password,
-            InfoRequestParameters = new GetPlayerCombinedInfoRequestParams {
+            InfoRequestParameters = new GetPlayerCombinedInfoRequestParams
+            {
                 GetPlayerProfile = true
             }
         };
-        // Keep the current account if a switch fails or the player backs out.
-        // Only a successful response for the latest active prompt replaces it.
+
         int attempt = ++_loginAttempt;
-        PlayFabClientAPI.LoginWithEmailAddress(request,
+
+        PlayFabClientAPI.LoginWithEmailAddress(
+            request,
             result => OnLoginSuccess(result, loginManager, attempt),
-            error => OnLoginError(error, loginManager, attempt));
+            error => OnLoginError(error, loginManager, attempt)
+        );
     }
 
+    // Successful login
     void OnLoginSuccess(LoginResult result, AccountLoginRegister menu, int attempt)
     {
-        if (this == null || attempt != _loginAttempt || result == null || menu == null || !menu.isActiveAndEnabled) return;
-        // The SDK attaches the original email/password request to the result.
+        if (this == null || attempt != _loginAttempt ||
+            result == null || menu == null ||
+            !menu.isActiveAndEnabled)
+        {
+            return;
+        }
+
+        // Remove the original request containing credentials
         result.Request = null;
         login = result;
-        loggedIn = true;
-        username = login.InfoResultPayload.PlayerProfile.DisplayName;
-        manager.OnSuccessfulLogin(username);
+
+        menu.OnSuccessfulLogin(username);
+
+        // Request the profile if the display name is missing
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            StartCoroutine(RequestMissingProfile(result));
+        }
     }
 
-    // A new account can authenticate before its public profile is available.
-    // Keep this lookup local, bounded, and tied to that specific login.
+    // Retrieve a missing player profile
     private IEnumerator RequestMissingProfile(LoginResult account)
     {
         foreach (int delay in new[] { 1, 4, 10 })
         {
             yield return new WaitForSecondsRealtime(delay);
-            if (login != account || !string.IsNullOrWhiteSpace(username) ||
-                account.AuthenticationContext?.IsClientLoggedIn() != true) yield break;
+
+            if (login != account ||
+                !string.IsNullOrWhiteSpace(username) ||
+                account.AuthenticationContext?.IsClientLoggedIn() != true)
+            {
+                yield break;
+            }
 
             var request = new GetPlayerProfileRequest
             {
                 AuthenticationContext = account.AuthenticationContext,
                 PlayFabId = account.PlayFabId,
-                ProfileConstraints = new PlayerProfileViewConstraints { ShowDisplayName = true }
+                ProfileConstraints = new PlayerProfileViewConstraints
+                {
+                    ShowDisplayName = true
+                }
             };
+
             bool pending = true;
-            PlayFabClientAPI.GetPlayerProfile(request, result =>
+
+            PlayFabClientAPI.GetPlayerProfile(
+                request,
+                result =>
+                {
+                    pending = false;
+                    ApplyProfile(account, result?.PlayerProfile);
+                },
+                error => pending = false
+            );
+
+            while (pending && login == account)
             {
-                pending = false;
-                ApplyProfile(account, result?.PlayerProfile);
-            }, error => pending = false);
-            while (pending && login == account) yield return null;
+                yield return null;
+            }
         }
     }
 
     private void ApplyProfile(LoginResult account, PlayerProfileModel profile)
     {
-        if (this == null || account == null || login != account || !string.IsNullOrWhiteSpace(username) ||
-            string.IsNullOrWhiteSpace(profile?.DisplayName)) return;
-        if (!string.IsNullOrEmpty(profile.PlayerId) && profile.PlayerId != account.PlayFabId) return;
+        if (this == null || account == null ||
+            login != account ||
+            !string.IsNullOrWhiteSpace(username) ||
+            string.IsNullOrWhiteSpace(profile?.DisplayName))
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(profile.PlayerId) &&
+            profile.PlayerId != account.PlayFabId)
+        {
+            return;
+        }
+
         login.InfoResultPayload ??= new GetPlayerCombinedInfoResultPayload();
         login.InfoResultPayload.PlayerProfile = profile;
+
         DisplayNameAvailable?.Invoke();
     }
 
     void OnLoginError(PlayFabError error, AccountLoginRegister menu, int attempt)
     {
-        if (this == null || attempt != _loginAttempt || menu == null || !menu.isActiveAndEnabled) return;
+        if (this == null || attempt != _loginAttempt ||
+            menu == null || !menu.isActiveAndEnabled)
+        {
+            return;
+        }
+
         showToast("Error when Logging in!");
         OnError(error);
     }
 
+    // Change player display name
     public void ChangeDisplayName(string newDisplayName)
     {
         var request = new UpdateUserTitleDisplayNameRequest
         {
             DisplayName = newDisplayName
         };
-        PlayFabClientAPI.UpdateUserTitleDisplayName(request, OnDisplayNameChangeSuccess, OnError);
+
+        PlayFabClientAPI.UpdateUserTitleDisplayName(
+            request,
+            OnDisplayNameChangeSuccess,
+            OnError
+        );
     }
 
     void OnDisplayNameChangeSuccess(UpdateUserTitleDisplayNameResult result)
     {
+        if (login == null || result == null) return;
+
+        login.InfoResultPayload ??= new GetPlayerCombinedInfoResultPayload();
+        login.InfoResultPayload.PlayerProfile ??= new PlayerProfileModel();
+
+        login.InfoResultPayload.PlayerProfile.DisplayName = result.DisplayName;
+
+        DisplayNameAvailable?.Invoke();
+
         showToast("Successfully changed display name!");
-        username = result.DisplayName;
     }
 
+    // Upload match results
     public void UploadMatchResult(string matchScoreboardJson)
     {
         var request = new ExecuteCloudScriptRequest
@@ -176,8 +260,12 @@ public class PlayfabLoginManager : MonoBehaviour
                 inputValue = matchScoreboardJson
             }
         };
-        PlayFabClientAPI.ExecuteCloudScript(request, UploadMatchResultSuccess, OnError);
-        return;
+
+        PlayFabClientAPI.ExecuteCloudScript(
+            request,
+            UploadMatchResultSuccess,
+            OnError
+        );
     }
 
     void UploadMatchResultSuccess(ExecuteCloudScriptResult result)
@@ -185,35 +273,57 @@ public class PlayfabLoginManager : MonoBehaviour
         Debug.Log("PlayFab match result request completed.");
     }
 
+    // Display successful login message
     void showLoginToast(string uname)
     {
         GameObject mainMenuCanvas = GameObject.Find("MainMenuCanvas");
-        GameObject toastInstance = Instantiate(loginToast, mainMenuCanvas.transform);
-        toastInstance.GetComponent<TextMeshProUGUI>().text = "Successfully logged into Playfab\nHello, " + uname + "!";
+
+        if (mainMenuCanvas == null || loginToast == null)
+            return;
+
+        GameObject toastInstance = Instantiate(
+            loginToast,
+            mainMenuCanvas.transform
+        );
+
+        toastInstance.GetComponent<TextMeshProUGUI>().text =
+            "Successfully logged into Playfab\nHello, " + uname + "!";
+
         Destroy(toastInstance, 3.0f);
     }
 
+    // Display general notification
     public void showToast(string displayMessage)
     {
         GameObject mainMenuCanvas = GameObject.Find("MainCanvas");
-        if (mainMenuCanvas == null) return;
-        // find first active child of the main canvas (current active menu)
+
+        if (mainMenuCanvas == null || loginToast == null)
+            return;
+
         Transform firstActiveChild = null;
+
         for (int i = 0; i < mainMenuCanvas.transform.childCount; i++)
         {
-            if(mainMenuCanvas.transform.GetChild(i).gameObject.activeSelf == true)
+            if (mainMenuCanvas.transform.GetChild(i).gameObject.activeSelf)
             {
                 firstActiveChild = mainMenuCanvas.transform.GetChild(i);
-            }   
+            }
         }
+
         if (firstActiveChild == null)
             return;
-        
-        GameObject toastInstance = Instantiate(loginToast, firstActiveChild);
+
+        GameObject toastInstance = Instantiate(
+            loginToast,
+            firstActiveChild
+        );
+
         var text = toastInstance.GetComponent<TextMeshProUGUI>();
+
         text.richText = false;
         text.parseCtrlCharacters = false;
         text.text = displayMessage;
+
         Destroy(toastInstance, 3.0f);
     }
 }
