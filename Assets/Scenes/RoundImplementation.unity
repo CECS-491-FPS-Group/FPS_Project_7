@@ -548,7 +548,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RoundTimer
   preGameLength: 15
-  gameLength: 75
+  gameLength: 300
   postGameLength: 15
   passiveIncomeAmount: 50
   passiveIncomeInterval: 30

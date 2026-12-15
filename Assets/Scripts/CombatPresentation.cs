@@ -24,8 +24,12 @@ public sealed class CombatPresentation : MonoBehaviour
     private TMP_Text _hpText;
     private TMP_Text _ammoText;
     private GameObject _scoreboardPanel;
+    private RectTransform _scoreboardDivider;
     private TMP_Text _scoreboardText;
     private TMP_Text _scoreboardStats;
+    private const float ScorePadding = 24f;
+    private float _scoreboardFontSize;
+    private float _lastHudWidth;
     private HitscanShooter _weapon;
     private PlayerAudio _audio;
     private GameObject _hitFlash;
@@ -68,7 +72,9 @@ public sealed class CombatPresentation : MonoBehaviour
         if (_hud == null) BuildHud();
         if (_hud == null) return;
         _hud.gameObject.SetActive(true);
-        bool showScores = GetComponent<LocalPlayerControls>()?.Held("Scoreboard") == true;
+        bool postgame = RoundTimer.Instance?.currentState == RoundTimer.gameStates.POSTGAME;
+        // Dead owners have movement input disabled, including the scoreboard binding.
+        bool showScores = (postgame && _health.IsDead) || GetComponent<LocalPlayerControls>()?.Held("Scoreboard") == true;
         _scoreboardPanel.SetActive(showScores);
         if (showScores) UpdateScoreboard();
         _ammoText.text = _weapon == null ? "" : $"{_weapon.WeaponName} [1/2/3]  Ammo: {_weapon.CurrentAmmo} / {_weapon.magazineSize}";
@@ -76,7 +82,7 @@ public sealed class CombatPresentation : MonoBehaviour
             _ammoText.text += $"  Reloading... {_weapon.ReloadSecondsRemaining:0.0}s";
         if (MatchBoosts.Instance != null) _ammoText.text += "\n" + MatchBoosts.Instance.LocalText;
         _hpText.text = _health != null ? $"HP: {_health.CurrentHealth} / {_health.maxHp}  Armor: {_health.CurrentArmor}/{_health.maxArmor}" : "";
-        if (MatchScoreboard.Instance != null) _ammoText.text += $"  Streak: {MatchScoreboard.Instance.LocalStreak}";
+        if (!postgame && MatchScoreboard.Instance != null) _ammoText.text += $"  Streak: {MatchScoreboard.Instance.LocalStreak}";
         if (_health != null && !_health.CanAct)
         {
             _recoil = 0f;
@@ -84,6 +90,7 @@ public sealed class CombatPresentation : MonoBehaviour
             if (_recoilPivot != null) _recoilPivot.localRotation = Quaternion.identity;
             int remaining = Mathf.CeilToInt((float)_health.RespawnSecondsRemaining);
             _hpText.text = _health.MatchEnded ? "Returning to lobby..." :
+                postgame ? "Match over" :
                 remaining > 0 ? $"Dead - respawning in {remaining}s" : "Dead - waiting for spawn";
         }
         _hitFlash.SetActive(Time.unscaledTime < _flashUntil);
@@ -159,8 +166,10 @@ public sealed class CombatPresentation : MonoBehaviour
         _scoreboardPanel = Instantiate(Resources.Load<GameObject>("MultiplayerScoreboard"), _hud);
         RectTransform panelRect = (RectTransform)_scoreboardPanel.transform;
         panelRect.sizeDelta = new Vector2(640f, 340f);
+        _scoreboardDivider = (RectTransform)panelRect.Find("ScoreboardDivider");
         _scoreboardText = _scoreboardPanel.transform.Find("ScoreboardTextPlayer").GetComponent<TMP_Text>();
         _scoreboardStats = _scoreboardPanel.transform.Find("ScoreboardTestSoldier").GetComponent<TMP_Text>();
+        _scoreboardFontSize = _scoreboardText.fontSize;
         ConfigureScoreColumn(_scoreboardText, 0f, 0.5f);
         ConfigureScoreColumn(_scoreboardStats, 0.5f, 1f);
         _scoreboardPanel.SetActive(false);
@@ -169,18 +178,41 @@ public sealed class CombatPresentation : MonoBehaviour
     private void UpdateScoreboard()
     {
         MatchScoreboard scores = MatchScoreboard.Instance;
-        _scoreboardText.text = scores != null ? scores.PlayerNamesText : "PLAYERS\n\nWaiting...";
-        _scoreboardStats.text = scores != null ? scores.PlayerStatsText : "KILLS / DEATHS";
+        string names = scores != null ? scores.PlayerNamesText : "PLAYERS\n\nWaiting...";
+        string stats = scores != null ? scores.PlayerStatsText : "KILLS / DEATHS";
+        float hudWidth = _hud.rect.width;
+        if (_scoreboardText.text == names && _scoreboardStats.text == stats && _lastHudWidth == hudWidth) return;
+        _lastHudWidth = hudWidth;
+        _scoreboardText.text = names;
+        _scoreboardStats.text = stats;
+
+        // Keep the divider centered when both columns fit. Give a long name the
+        // spare space beside the stats before scaling both columns together.
+        _scoreboardText.fontSize = _scoreboardStats.fontSize = _scoreboardFontSize;
+        float namesWidth = _scoreboardText.preferredWidth + 1f;
+        float statsWidth = _scoreboardStats.preferredWidth + 1f;
+        float content = namesWidth + statsWidth;
+        float width = Mathf.Min(Mathf.Max(640f, content + 4f * ScorePadding), Mathf.Max(320f, hudWidth - 32f));
+        ((RectTransform)_scoreboardPanel.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        float scale = Mathf.Min(1f, (width - 4f * ScorePadding) / content);
+        float split = Mathf.Clamp(0.5f, (namesWidth * scale + 2f * ScorePadding) / width,
+            1f - (statsWidth * scale + 2f * ScorePadding) / width);
+        _scoreboardText.rectTransform.anchorMax = new Vector2(split, 1f);
+        _scoreboardStats.rectTransform.anchorMin = new Vector2(split, 0f);
+        _scoreboardDivider.anchorMin = _scoreboardDivider.anchorMax = new Vector2(split, 0.5f);
+        _scoreboardText.fontSize = _scoreboardStats.fontSize = _scoreboardFontSize * scale;
     }
 
     private static void ConfigureScoreColumn(TMP_Text text, float left, float right)
     {
         text.richText = false;
+        text.parseCtrlCharacters = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
         text.alignment = TextAlignmentOptions.TopLeft;
         text.rectTransform.anchorMin = new Vector2(left, 0f);
         text.rectTransform.anchorMax = new Vector2(right, 1f);
-        text.rectTransform.offsetMin = new Vector2(24f, 24f);
-        text.rectTransform.offsetMax = new Vector2(-24f, -24f);
+        text.rectTransform.offsetMin = Vector2.one * ScorePadding;
+        text.rectTransform.offsetMax = -Vector2.one * ScorePadding;
     }
     private static void AddLine(string name, Vector2 size, float angle, Color color, Transform parent)
     {

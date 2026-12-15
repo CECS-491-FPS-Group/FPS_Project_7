@@ -107,6 +107,7 @@ public static class CombatServerChecks
     private static void RunCases()
     {
         GameObject shooterObject = null, targetObject = null, wallObject = null;
+        var clock = new GameObject("Isolated server clock");
         try
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
@@ -127,6 +128,14 @@ public static class CombatServerChecks
                 Physics.SyncTransforms(); shoot.Invoke(shooter, new object[] { direction, sender });
             }
             Check(victim.CurrentHealth == 100 && shooter.CurrentAmmo == 30, "real server prefab initialized HP/ammo");
+            victim.TakeDamage(1000, sender);
+            Check(!victim.IsDead && victim.CurrentHealth == 100, "missing round clock cannot authorize damage");
+            var timer = clock.AddComponent<RoundTimer>();
+            timer.enabled = false;
+            typeof(RoundTimer).GetField("_networkManager", Hidden).SetValue(timer, manager);
+            typeof(RoundTimer).GetField("_deadlineTick", Hidden).SetValue(timer, manager.TimeManager.Tick + 60u * manager.TimeManager.TickRate);
+            timer.timerIsRunning = true;
+            timer.currentState = RoundTimer.gameStates.GAME;
             Fire(Vector3.forward); Check(victim.CurrentHealth == 100 && shooter.CurrentAmmo == 29, "approved shot hits wall, no server HP loss");
             wall.transform.position += Vector3.right * 20;
             Fire(Vector3.forward); Check(victim.CurrentHealth == 60 && shooter.CurrentAmmo == 28, "opening allows authoritative 40 damage");
@@ -150,6 +159,7 @@ public static class CombatServerChecks
             if (shooterObject != null) manager.ServerManager.Despawn(shooterObject);
             if (targetObject != null) manager.ServerManager.Despawn(targetObject);
             if (wallObject != null) UnityEngine.Object.Destroy(wallObject);
+            UnityEngine.Object.DestroyImmediate(clock);
         }
     }
     private static void CheckAimAdmission(HitscanShooter shooter, NetworkConnection sender, NetworkConnection other)

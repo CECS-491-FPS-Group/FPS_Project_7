@@ -147,6 +147,20 @@ public static class TerrainIntegrationChecks
             obstacle.SetActive(false);
             Physics.SyncTransforms();
             Require((bool)place.Invoke(spawner, args), "placement recovers after obstruction removed");
+
+            // A clear, flat roof still passes the dry/slope/capsule tests. Detailed
+            // buildings can have a parapet but no walking route down to the other players.
+            obstacle.transform.SetParent(terrain.transform, true);
+            obstacle.transform.position = first + Vector3.up * 3f;
+            block.size = new Vector3(3f, .2f, 3f);
+            obstacle.AddComponent<BuildingInfo>();
+            obstacle.SetActive(true);
+            Physics.SyncTransforms();
+            Require(terrain.TryGetDrySurface(first, out var roof) && roof.collider == block,
+                "fixture roof is the highest dry surface");
+            Require((bool)place.Invoke(spawner, args) &&
+                Vector3.ProjectOnPlane((Vector3)args[0] - first, Vector3.up).sqrMagnitude >= 16f,
+                "player placement searches past a building roof");
         }
         finally
         {

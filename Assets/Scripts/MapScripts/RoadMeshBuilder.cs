@@ -74,6 +74,12 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
         }
     }
 
+    // Scene unload unsubscribes us before the generator raises OnCleared.
+    void OnDestroy()
+    {
+        Clear();
+    }
+
     public void RebuildForWorld()
     {
         Build();
@@ -271,7 +277,11 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
 
         if (surfaceField != null)
         {
-            Shader.SetGlobalVector(FieldInfoId, Vector4.zero);
+            if (Shader.GetGlobalTexture(FieldId) == surfaceField)
+            {
+                Shader.SetGlobalTexture(FieldId, null);
+                Shader.SetGlobalVector(FieldInfoId, Vector4.zero);
+            }
             GeneratedObjects.Destroy(surfaceField);
             surfaceField = null;
         }
