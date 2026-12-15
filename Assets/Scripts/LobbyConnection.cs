@@ -221,6 +221,9 @@ public sealed class LobbyConnection : MonoBehaviour
     private void ConfigureLan(LocalLobbyRecord room)
     {
         var tugboat = (Tugboat)_multipass.Transports[0];
+        // Tugboat counts the host's loopback client as one peer. Keep the host's
+        // limit on the server socket even while the lobby scene is unloaded.
+        if (_host) tugboat.SetMaximumClients(maximumPlayers);
         tugboat.SetPort((ushort)room.port);
         tugboat.SetClientAddress(room.address);
     }
@@ -316,7 +319,11 @@ public sealed class LobbyConnection : MonoBehaviour
     private void OnClientState(ClientConnectionStateArgs args)
     {
         if (_phase == Phase.Idle || args.TransportIndex != Index) return;
-        if (args.ConnectionState == LocalConnectionState.Stopped) CancelAttempt("Client transport stopped before authentication.");
+        // A direct LAN refusal carries no specific reason through Multipass.
+        if (args.ConnectionState == LocalConnectionState.Stopped)
+            CancelAttempt(!_internet && !_host
+                ? "Could not join. The LAN room may be full or unavailable."
+                : "Client transport stopped before authentication.");
         else if (args.ConnectionState == LocalConnectionState.Started)
         {
             SetPhase(Phase.Authenticating);

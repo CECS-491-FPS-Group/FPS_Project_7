@@ -19,9 +19,6 @@ public class AccountRegister : MonoBehaviour
 
     void OnRegisterPress()
     {
-        Debug.Log("You pressed the button!@");
-        GameObject.Find("PlayfabLoginManager(Clone)")
-        .GetComponent<PlayfabLoginManager>()
-        .RegisterEmail(emailField.text, passwordField.text, displayNameField.text);
+        PlayfabLoginManager.Instance.RegisterEmail(emailField.text, passwordField.text, displayNameField.text);
     }
 }

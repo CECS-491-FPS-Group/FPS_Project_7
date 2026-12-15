@@ -34,8 +34,13 @@ public class NetworkLobbyUI : NetworkBehaviour
     private readonly SyncList<int> _playerIds = new SyncList<int>();
     private readonly SyncList<bool> _playerReady = new SyncList<bool>();
     private readonly SyncDictionary<int, int> _playerPings = new SyncDictionary<int, int>();
+    private readonly SyncVar<int> _matchMinutes = new(RoundTimer.DefaultMinutes);
+    public int MatchMinutes => _matchMinutes.Value;
+    private TMP_Text _durationLabel;
+    private Button _shorter, _longer;
 
     private TimeManager _timeManager;
+    private MultiplayerDisplayNames _names;
     private bool _transitionInProgress;
     private sealed class Requests
     {
@@ -46,10 +51,22 @@ public class NetworkLobbyUI : NetworkBehaviour
 
     private void Awake()
     {
+        foreach (var slot in playerSlots)
+        {
+            if (!slot) continue;
+            slot.richText = false;
+            slot.parseCtrlCharacters = false;
+            slot.textWrappingMode = TextWrappingModes.NoWrap;
+            slot.fontSizeMax = slot.fontSize;
+            slot.fontSizeMin = 10f;
+            slot.enableAutoSizing = true;
+            slot.overflowMode = TextOverflowModes.Ellipsis;
+        }
         _playerNames.OnChange += PlayerNames_OnChange;
         _playerIds.OnChange += PlayerIds_OnChange;
         _playerReady.OnChange += PlayerReady_OnChange;
         _playerPings.OnChange += PlayerPings_OnChange;
+        _matchMinutes.OnChange += DurationChanged;
     }
 
     private void OnDestroy()
@@ -58,18 +75,22 @@ public class NetworkLobbyUI : NetworkBehaviour
         _playerIds.OnChange -= PlayerIds_OnChange;
         _playerReady.OnChange -= PlayerReady_OnChange;
         _playerPings.OnChange -= PlayerPings_OnChange;
+        _matchMinutes.OnChange -= DurationChanged;
     }
 
     public override void OnStartServer()
     {
         base.OnStartServer();
         _transitionInProgress = false;
+        _matchMinutes.Value = NetworkManager.GetComponent<GameplayPlayerSpawner>().MatchMinutes;
         _playerNames.Clear();
         _playerIds.Clear();
         _playerReady.Clear();
         _playerPings.Clear();
         _requests.Clear();
 
+        _names = NetworkManager.GetComponent<MultiplayerDisplayNames>();
+        _names.Changed += RefreshName;
         ServerManager.OnAuthenticationResult += OnAuthenticationResult;
         ServerManager.OnRemoteConnectionState += OnClientConnectionState;
 
@@ -85,6 +106,7 @@ public class NetworkLobbyUI : NetworkBehaviour
 
     public override void OnStopServer()
     {
+        if (_names != null) _names.Changed -= RefreshName;
         ServerManager.OnAuthenticationResult -= OnAuthenticationResult;
         ServerManager.OnRemoteConnectionState -= OnClientConnectionState;
         _requests.Clear();
@@ -94,7 +116,10 @@ public class NetworkLobbyUI : NetworkBehaviour
     public override void OnStartClient()
     {
         base.OnStartClient();
-        RefreshLocalHostEntry();
+        // FishNet may identify the local host after the server admitted its connection.
+        if (IsServerInitialized) RefreshName(LocalConnection);
+        CreateDurationControls();
+        UpdateDuration();
         UpdateUI();
 
         _timeManager = InstanceFinder.TimeManager;
@@ -114,14 +139,9 @@ public class NetworkLobbyUI : NetworkBehaviour
         if (_playerIds.IndexOf(connection.ClientId) >= 0) return;
         if (_playerIds.Count >= maximumPlayers) { connection.Disconnect(true); return; }
 
-        string playerName = connection.IsLocalClient ? $"<Host> Player {connection.ClientId}" : $"Player {connection.ClientId}";
-
-        // Add the silent data first
         _playerIds.Add(connection.ClientId);
         _playerReady.Add(false);
-        
-        // Add the Name LAST to safely trigger the UpdateUI() loop
-        _playerNames.Add(playerName);
+        _playerNames.Add(_names.LabelFor(connection));
 
         _playerPings[connection.ClientId] = 0;
         _requests[connection] = new Requests();
@@ -149,18 +169,13 @@ public class NetworkLobbyUI : NetworkBehaviour
         UpdateUI(); // Recompute ready/start eligibility from the final remaining roster.
     }
 
-    private void RefreshLocalHostEntry()
+    private void RefreshName(NetworkConnection connection)
     {
-        if (!InstanceFinder.IsServerStarted || InstanceFinder.ClientManager == null) return;
-        NetworkConnection localConnection = InstanceFinder.ClientManager.Connection;
-        if (localConnection == null) return;
-
-        int playerIndex = _playerIds.IndexOf(localConnection.ClientId);
-        if (playerIndex < 0) return;
-
-        string hostName = $"<Host> Player {localConnection.ClientId}";
-        _playerNames[playerIndex] = hostName;
-        _playerPings[localConnection.ClientId] = 0;
+        if (connection == null || !_requests.ContainsKey(connection)) return;
+        int index = _playerIds.IndexOf(connection.ClientId);
+        if (index < 0) return;
+        string label = _names.LabelFor(connection);
+        if (_playerNames[index] != label) _playerNames[index] = label;
     }
 
     private void OnLocalRoundTripTimeUpdated(long roundTripTimeMs)
@@ -186,6 +201,41 @@ public class NetworkLobbyUI : NetworkBehaviour
     private void PlayerReady_OnChange(SyncListOperation op, int index, bool old, bool newItem, bool asServer) { UpdateUI(); }
     private void PlayerPings_OnChange(SyncDictionaryOperation op, int clientId, int ping, bool asServer) { UpdateUI(); }
 
+    private void CreateDurationControls()
+    {
+        if (!startGameButton || _durationLabel) return;
+        var panel = startGameButton.transform.parent;
+        // The open row between the roster and the existing action buttons.
+        _durationLabel = IntegrationUi.Text(panel, "", new Vector2(0, -128), new Vector2(235, 46), 24);
+        _durationLabel.name = "MatchDuration";
+        if (!IsHostInitialized) return;
+        _shorter = IntegrationUi.Button(panel, "-", new Vector2(-145, -128),
+            () => TrySetMatchMinutes(MatchMinutes - 1), new Vector2(46, 42));
+        _longer = IntegrationUi.Button(panel, "+", new Vector2(145, -128),
+            () => TrySetMatchMinutes(MatchMinutes + 1), new Vector2(46, 42));
+        _shorter.GetComponentInChildren<TMP_Text>().fontSize = 30;
+        _longer.GetComponentInChildren<TMP_Text>().fontSize = 30;
+    }
+
+    private void DurationChanged(int previous, int next, bool asServer) => UpdateDuration();
+
+    private void UpdateDuration()
+    {
+        if (_durationLabel) _durationLabel.text = $"Match length: {MatchMinutes} min";
+        if (_shorter) _shorter.interactable = !_transitionInProgress && MatchMinutes > RoundTimer.MinMinutes;
+        if (_longer) _longer.interactable = !_transitionInProgress && MatchMinutes < RoundTimer.MaxMinutes;
+    }
+
+    // Local host UI only. There is no client-to-server settings RPC.
+    private bool TrySetMatchMinutes(int minutes)
+    {
+        if (!IsHostInitialized || !IsSpawned || _transitionInProgress || !LocalConnection.IsActive ||
+            !LocalConnection.IsAuthenticated || _playerIds.IndexOf(LocalConnection.ClientId) < 0 ||
+            minutes < RoundTimer.MinMinutes || minutes > RoundTimer.MaxMinutes) return false;
+        _matchMinutes.Value = minutes;
+        return true;
+    }
+
     private void UpdateUI()
     {
         for (int i = 0; i < playerSlots.Length; i++)
@@ -199,7 +249,9 @@ public class NetworkLobbyUI : NetworkBehaviour
             if (connectionBars[i]) connectionBars[i].gameObject.SetActive(false);
         }
 
-        int visiblePlayerCount = Mathf.Min(_playerNames.Count, playerSlots.Length);
+        // Each SyncList can notify independently while an entry is arriving or leaving.
+        int visiblePlayerCount = Mathf.Min(Mathf.Min(_playerNames.Count, playerSlots.Length),
+            Mathf.Min(_playerIds.Count, _playerReady.Count));
 
         for (int i = 0; i < visiblePlayerCount; i++)
         {
@@ -228,7 +280,7 @@ public class NetworkLobbyUI : NetworkBehaviour
         if (IsClientInitialized && LocalConnection.IsValid && readyButtonText && readyButtonImage)
         {
             int myIndex = _playerIds.IndexOf(LocalConnection.ClientId);
-            if (myIndex != -1)
+            if (myIndex >= 0 && myIndex < _playerReady.Count)
             {
                 if (_playerReady[myIndex])
                 {
@@ -314,7 +366,8 @@ public class NetworkLobbyUI : NetworkBehaviour
 
     public void StartGameClicked()
     {
-        if (!IsServerStarted || _transitionInProgress) return;
+        if (!IsHostInitialized || _transitionInProgress ||
+            MatchMinutes < RoundTimer.MinMinutes || MatchMinutes > RoundTimer.MaxMinutes) return;
 
         // Recheck the server's connected roster rather than trusting button state.
         bool hasPlayers = false;
@@ -328,6 +381,8 @@ public class NetworkLobbyUI : NetworkBehaviour
         if (!hasPlayers) return;
 
         _transitionInProgress = true;
+        NetworkManager.GetComponent<GameplayPlayerSpawner>().MatchMinutes = MatchMinutes;
+        UpdateDuration();
         if (startGameButton) startGameButton.interactable = false;
         StartCoroutine(TransitionToGame());
     }

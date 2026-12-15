@@ -116,7 +116,7 @@ public class TrackPlayerCurrency : MonoBehaviour
     // Server-side API only: deliberately not exposed through an RPC or broadcast request.
     public bool AddCurrency(NetworkConnection connection, int amount)
     {
-        if (_networkManager == null || !_networkManager.IsServerStarted ||
+        if (_networkManager == null || !RoundTimer.AllowsGameplay(this) ||
             connection == null || !connection.IsActive || !connection.IsAuthenticated ||
             !_balances.TryGetValue(connection, out int oldBalance) ||
             amount <= 0 || oldBalance > int.MaxValue - amount) return false;
@@ -131,7 +131,7 @@ public class TrackPlayerCurrency : MonoBehaviour
     // Server-side only; membership is sampled when the payout occurs.
     public void AddCurrencyToRegisteredPlayers(int amount)
     {
-        if (_networkManager == null || !_networkManager.IsServerStarted) return;
+        if (_networkManager == null || !RoundTimer.AllowsGameplay(this)) return;
 
         // AddCurrency updates dictionary values, so iterate a snapshot of its keys.
         var connections = new List<NetworkConnection>(_balances.Keys);

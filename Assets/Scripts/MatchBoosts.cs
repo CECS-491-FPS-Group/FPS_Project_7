@@ -23,7 +23,6 @@ public sealed class MatchBoosts : MonoBehaviour
     private readonly Dictionary<int, GameObject> _visuals = new();
     private readonly Dictionary<int, Effect> _clientEffects = new();
     private NetworkManager _manager;
-    private RoundTimer _timer;
     private TerrainGenerator _terrain;
     private double _nextSpawn, _nextSnapshot;
     private int _nextId;
@@ -32,7 +31,7 @@ public sealed class MatchBoosts : MonoBehaviour
     private readonly CombatRayGeometry _collectionGeometry = new();
     private double Now => _manager.TimeManager.TicksToTime(_manager.TimeManager.Tick);
 
-    private void Awake() { Instance = this; _timer = GetComponent<RoundTimer>(); }
+    private void Awake() { Instance = this; }
     private void Start()
     {
         _manager = InstanceFinder.NetworkManager;
@@ -61,8 +60,7 @@ public sealed class MatchBoosts : MonoBehaviour
     public bool ServerHasSpeedBoost(NetworkConnection connection) => Has(connection, Kind.Speed);
     public Kind ServerKind(NetworkConnection connection) => _manager != null && _manager.IsServerStarted &&
         connection != null && _effects.TryGetValue(connection, out Effect effect) && effect.Expires > Now ? effect.Type : Kind.None;
-    public bool ServerMatchActive => _manager != null && _manager.IsServerStarted && _timer.timerIsRunning &&
-        _timer.currentState == RoundTimer.gameStates.GAME;
+    public bool ServerMatchActive => _manager != null && RoundTimer.AllowsGameplay(this);
     public bool ClientInvisible(int clientId) => _clientEffects.TryGetValue(clientId, out Effect effect) &&
         effect.Type == Kind.Invisibility && _manager != null && effect.Expires > Now;
 
@@ -98,9 +96,6 @@ public sealed class MatchBoosts : MonoBehaviour
     // Repeatable power-up compatibility tests from the host Inspector. No grant RPC is exposed.
     public void DevelopmentGrantBoost(NetworkConnection connection, Kind kind)
     {
-        if (_manager == null || !_manager.IsServerStarted || connection == null ||
-            !connection.IsActive || !connection.IsAuthenticated || !_timer.timerIsRunning ||
-            _timer.currentState != RoundTimer.gameStates.GAME || kind == Kind.None) return;
         ApplyServerBoost(connection, kind, 8d);
     }
 #endif
@@ -118,8 +113,7 @@ public sealed class MatchBoosts : MonoBehaviour
     private void Update()
     {
         if (_manager == null || !_manager.IsServerStarted) return;
-        bool inGame = _timer.timerIsRunning && _timer.currentState == RoundTimer.gameStates.GAME;
-        if (!inGame)
+        if (!ServerMatchActive)
         {
             if (_effects.Count > 0 || _pickups.Count > 0) _nextSnapshot = 0;
             _effects.Clear(); _pickups.Clear(); _nextSpawn = Now;

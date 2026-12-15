@@ -1,5 +1,13 @@
 # Gameplay branch inspection — 2026-11-12
 
+For the current PlayFab login, LAN and Relay implementation see the
+[multiplayer handoff](MultiplayerHandoff.md). The account recommendations below
+describe the branches available during the November audit.
+
+The [December expansion audit](MultiplayerExpansionAudit.md) covers the newer
+map and cosmetic tips, bot compatibility, roster size and proposed teams.
+Those branches remain separate from the four-player match-rules changes.
+
 2026-11-13 refresh: see [CombinedIntegration.md](CombinedIntegration.md). All pinned
 team tips remain unchanged; selective terrain/audio ports count as included despite
 nonancestral source commits. User reports all AC05 audio runtime rows passed. Controls/

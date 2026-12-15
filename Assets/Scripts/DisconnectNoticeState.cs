@@ -7,9 +7,9 @@ internal sealed class DisconnectNoticeState
     private byte _reason;
     private bool _show;
     internal string Message => !_show ? null : _reason == Integrity
-        ? "Disconnected: game file integrity check failed. Restore the original game files and try again. You CHEATER!"
-        : _reason == Movement ? "Disconnected: movement exceeded the server's allowed limits."
-        : "Connection to the server was lost. You CHEATER!";
+        ? "Disconnected because game file verification failed. Please restore the original game files and try again."
+        : _reason == Movement ? "Disconnected because your movement exceeded the server's allowed limits."
+        : "Connection to the server was lost.";
 
     internal void BeginAttempt() { Connected = false; Dismiss(); }
     internal void Authenticate() { Connected = true; }

@@ -43,9 +43,13 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
     private bool _reportedTerrainReady;
     private bool _returningToLobby;
 
+    // The server's last committed lobby choice outlives both scene objects.
+    internal int MatchMinutes { get; set; } = RoundTimer.DefaultMinutes;
+
     private void Awake()
     {
         _networkManager = GetComponent<NetworkManager>();
+        if (GetComponent<MultiplayerDisplayNames>() == null) gameObject.AddComponent<MultiplayerDisplayNames>();
         if (GetComponent<AimIncidentRecorder>() == null) gameObject.AddComponent<AimIncidentRecorder>();
         ClientDisconnectRecovery.Install(_networkManager);
         if (GetComponent<FileAntiCheat>() == null) gameObject.AddComponent<FileAntiCheat>();
@@ -356,6 +360,7 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
             StopAllCoroutines();
             ClearGameplayState();
             _returningToLobby = false;
+            MatchMinutes = RoundTimer.DefaultMinutes;
         }
     }
 

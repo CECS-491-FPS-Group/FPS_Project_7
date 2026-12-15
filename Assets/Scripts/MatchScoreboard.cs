@@ -32,8 +32,13 @@ public sealed class MatchScoreboard : MonoBehaviour
     private readonly Dictionary<NetworkConnection, Row> _scores = new(ConnectionReferenceComparer.Instance);
     private readonly Dictionary<NetworkConnection, ServerGameplayValidation.RequestBudget> _requests = new(ConnectionReferenceComparer.Instance);
     private NetworkManager _manager;
+    private RoundTimer _timer;
+    private MultiplayerDisplayNames Names => _manager.GetComponent<MultiplayerDisplayNames>();
     private bool _listening;
     private bool _receivedSnapshot;
+    // Rows are values, including the public labels at publication time. Keep
+    // this snapshot for results even when FishNet later retires a connection.
+    private Snapshot _snapshot;
     private float _nextRequest;
     public string DisplayText { get; private set; } = "Waiting for scoreboard...";
     public int LocalStreak { get; private set; }
@@ -44,6 +49,7 @@ public sealed class MatchScoreboard : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(this); return; }
         Instance = this;
+        _timer = GetComponent<RoundTimer>();
     }
 
     private void Start()
@@ -56,6 +62,7 @@ public sealed class MatchScoreboard : MonoBehaviour
         _manager.ServerManager.OnAuthenticationResult += OnAuthentication;
         _manager.ServerManager.OnRemoteConnectionState += OnConnectionState;
         _manager.ServerManager.OnServerConnectionState += OnServerState;
+        Names.Changed += OnNameChanged;
         _listening = true;
         if (_manager.IsServerStarted)
         {
@@ -75,12 +82,14 @@ public sealed class MatchScoreboard : MonoBehaviour
 
     private void Register(NetworkConnection connection)
     {
-        if (!connection.IsActive || !connection.IsAuthenticated || _scores.ContainsKey(connection)) return;
-        _scores.Add(connection, new Row
-        {
-            ClientId = connection.ClientId,
-            Name = connection.IsLocalClient ? $"<Host> Player {connection.ClientId}" : $"Player {connection.ClientId}"
-        });
+        if (!connection.IsActive || !connection.IsAuthenticated || _scores.ContainsKey(connection) ||
+            _timer == null || _timer.ResultsLocked) return;
+        _scores.Add(connection, new Row { ClientId = connection.ClientId });
+    }
+
+    private void OnNameChanged(NetworkConnection connection)
+    {
+        if (_scores.ContainsKey(connection)) Publish();
     }
 
     private void OnAuthentication(NetworkConnection connection, bool authenticated)
@@ -105,7 +114,7 @@ public sealed class MatchScoreboard : MonoBehaviour
     // Called only from Health's first positive-to-zero server transition, never an RPC.
     public void RecordDeath(NetworkConnection victim, NetworkConnection killer)
     {
-        if (!_listening || !_manager.IsServerStarted || victim == null ||
+        if (!_listening || !RoundTimer.AllowsGameplay(this) || victim == null ||
             !victim.IsActive || !victim.IsAuthenticated || !_scores.TryGetValue(victim, out Row victimRow)) return;
         victimRow.Deaths++;
         victimRow.Streak = 0;
@@ -114,40 +123,32 @@ public sealed class MatchScoreboard : MonoBehaviour
             _scores.TryGetValue(killer, out Row killerRow))
         {
             killerRow.Kills++;
-            if (MatchBoosts.Instance != null && MatchBoosts.Instance.ServerMatchActive)
-            {
-                killerRow.Streak = CombatEffectRules.NextStreak(killerRow.Streak);
-                MatchBoosts.Instance.RewardServerStreak(killer, killerRow.Streak);
-            }
+            killerRow.Streak = CombatEffectRules.NextStreak(killerRow.Streak);
+            MatchBoosts.Instance?.RewardServerStreak(killer, killerRow.Streak);
             _scores[killer] = killerRow;
         }
         Publish();
     }
 
-    public void ResetStreaks()
-    {
-        if (!_listening || !_manager.IsServerStarted) return;
-        bool changed = false;
-        foreach (var connection in new List<NetworkConnection>(_scores.Keys))
-        {
-            Row row = _scores[connection];
-            if (row.Streak == 0) continue;
-            row.Streak = 0; _scores[connection] = row; changed = true;
-        }
-        if (changed) Publish();
-    }
-
     private Snapshot CreateSnapshot()
     {
-        var rows = new List<Row>(_scores.Values);
+        var rows = new List<Row>(_scores.Count);
+        var names = Names;
+        foreach (var pair in _scores)
+        {
+            Row row = pair.Value;
+            row.Name = names.LabelFor(pair.Key);
+            rows.Add(row);
+        }
         rows.Sort((a, b) => a.ClientId.CompareTo(b.ClientId));
         return new Snapshot { Rows = rows.ToArray() };
     }
 
     private void Publish()
     {
-        if (_manager.IsServerStarted)
-            _manager.ServerManager.Broadcast(CreateSnapshot(), true, Channel.Reliable);
+        if (!_manager.IsServerStarted || _timer == null || _timer.ResultsLocked) return;
+        _snapshot = CreateSnapshot();
+        _manager.ServerManager.Broadcast(_snapshot, true, Channel.Reliable);
     }
 
     private void OnRequest(NetworkConnection sender, SnapshotRequest request, Channel channel)
@@ -164,11 +165,12 @@ public sealed class MatchScoreboard : MonoBehaviour
             if (budget.PermitRejectionLog(now)) Debug.Log($"[Request Limit] owner={sender.ClientId} kind=scoreboard rejected; no snapshot built.");
             return;
         }
-        _manager.ServerManager.Broadcast(sender, CreateSnapshot(), true, Channel.Reliable);
+        _manager.ServerManager.Broadcast(sender, _snapshot, true, Channel.Reliable);
     }
 
     private void OnSnapshot(Snapshot snapshot, Channel channel)
     {
+        if (!_manager.IsServerStarted) _snapshot = snapshot;
         var text = new StringBuilder("PLAYER                         KILLS   DEATHS\n");
         var names = new StringBuilder("PLAYERS\n\n");
         var stats = new StringBuilder("KILLS / DEATHS / STREAK\n\n");
@@ -195,6 +197,7 @@ public sealed class MatchScoreboard : MonoBehaviour
             _manager.ServerManager.OnAuthenticationResult -= OnAuthentication;
             _manager.ServerManager.OnRemoteConnectionState -= OnConnectionState;
             _manager.ServerManager.OnServerConnectionState -= OnServerState;
+            if (Names != null) Names.Changed -= OnNameChanged;
         }
         _scores.Clear();
         _requests.Clear();
@@ -202,6 +205,6 @@ public sealed class MatchScoreboard : MonoBehaviour
     }
     public string toJson()
     {
-        return JsonUtility.ToJson(CreateSnapshot());
+        return JsonUtility.ToJson(_snapshot);
     }
 }

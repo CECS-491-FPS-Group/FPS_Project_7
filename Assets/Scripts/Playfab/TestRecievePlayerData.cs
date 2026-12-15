@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using UnityEngine;
 using PlayFab;
 using PlayFab.ClientModels;
@@ -55,8 +56,7 @@ public class TestRecievePlayerData : MonoBehaviour
 
     void testCloudScriptSuccess(ExecuteCloudScriptResult result)
     {
-        Debug.Log(result.FunctionName);
-        Debug.Log(result.FunctionResult);
+        Debug.Log("PlayFab test script completed.");
     }
     void Login()
     {
@@ -70,16 +70,14 @@ public class TestRecievePlayerData : MonoBehaviour
 
     void OnSuccess(LoginResult result)
     {
-        Debug.Log("Logged in! Hello user " + result.PlayFabId);
-        Debug.Log("Your entity key is: " + result.EntityToken.EntityToken);
+        Debug.Log("PlayFab test login succeeded.");
         login = result;
         testCloudScript();
     }
 
     void OnError(PlayFabError error)
     {
-        Debug.Log("Error when logging in!");
-        Debug.Log(error.GenerateErrorReport());
+        Debug.LogWarning($"PlayFab test request failed ({error.Error}).");
     }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -97,3 +95,4 @@ public class TestRecievePlayerData : MonoBehaviour
         }
     }
 }
+#endif

@@ -1,5 +1,15 @@
 # Disconnect reason and local menu recovery
 
+## December 2026 update
+
+Ordinary connection loss now has a neutral message. Only an authenticated
+server notice can select the file verification or movement explanation. An
+intentional leave stays quiet. A failed LAN join before authentication stays
+in the join menu and can be retried. See the [multiplayer handoff](MultiplayerHandoff.md)
+for the PlayFab login shown after an established session ends.
+
+## Earlier test history
+
 2026-11-21: user reports latest AC07 batch passed in aggregate, including its required
 F7 disconnect/MainMenu/manual-rejoin regression. This supersedes the previously skipped
 AC06/AC07 pending status below. No per-step logs/timings supplied, none invented. New
@@ -91,19 +101,20 @@ initialize without an old persistent manager destroying it. The runner binds to 
 fresh manager once. No server/global scene-change API is used for unexpected loss.
 No host manager is torn down by unexpected local-client loss while its server runs.
 
-The notice is a small runtime uGUI panel using TMP and MainMenu's existing InputSystem
-EventSystem, with a Dismiss button and keyboard selection. No manual UI/scene/prefab
-wiring. Current messages (including user-edited copy):
+## Current messages
 
-- Static: "Disconnected: game file integrity check failed. Restore the original game files and try again. You CHEATER!"
-- Dynamic: "Disconnected: movement exceeded the server's allowed limits."
-- No/unknown reason: "Connection to the server was lost. You CHEATER!"
+The runtime uGUI panel uses TMP and MainMenu's existing InputSystem EventSystem.
+The **Dismiss** button supports keyboard selection.
 
-Edit static/dynamic/fallback text in `Assets/Scripts/DisconnectNoticeState.cs` at
-lines **10 / 11 / 12**, respectively. Edit the visible **Dismiss** label in
-`Assets/Scripts/ClientDisconnectRecovery.cs:146` (line 136 is only the object name).
-The fallback can also appear for ordinary transport loss; its text is not evidence
-of cheating. Text changes require a new client build and matching clean manifest.
+| Server notice | Player sees |
+| --- | --- |
+| 1 · File integrity | Disconnected because game file verification failed. Please restore the original game files and try again. |
+| 2 · Movement | Disconnected because your movement exceeded the server's allowed limits. |
+| Missing or unknown | Connection to the server was lost. |
+
+Edit the text in `Assets/Scripts/DisconnectNoticeState.cs` and the panel in
+`Assets/Scripts/ClientDisconnectRecovery.cs`. Rebuild clients and prepare a
+matching clean manifest after changing these scripts.
 
 Reason state survives local scene changes, then clears on dismissal or a new connection
 attempt (including failed attempts). Repeated stops cannot start duplicate loads;
