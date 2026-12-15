@@ -66,7 +66,7 @@ public static class TextureArrayBuilder
     {
         int mips = reference.mipmapCount;
         TextureCreationFlags flags = mips > 1 ? TextureCreationFlags.MipChain : TextureCreationFlags.None;
-        Texture2DArray array = new Texture2DArray(reference.width, reference.height, sources.Length, reference.graphicsFormat, flags, mips);
+        Texture2DArray array = new Texture2DArray(reference.width, reference.height, sources.Length, reference.graphicsFormat, flags, mips, new MipmapLimitDescriptor(true, reference.mipmapLimitGroup));
         array.name = name;
         array.wrapMode = TextureWrapMode.Repeat;
         array.filterMode = FilterMode.Trilinear;

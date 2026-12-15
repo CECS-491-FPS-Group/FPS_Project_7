@@ -40,6 +40,9 @@ public class MapNetworkSync : MonoBehaviour
     public bool startMatchOnServerStart = true;
     public MapDirectorOptions options = new MapDirectorOptions();
 
+    /// <summary>Server: climate for the next match only, such as the winner of a vote. It survives the scene load between matches and is used once.</summary>
+    public static string NextMatchClimate;
+
     /// <summary>Server: a client finished building the current map. True when its fingerprint matches the server's.</summary>
     public event Action<NetworkConnection, bool> OnClientMapBuilt;
     /// <summary>Any machine: this machine finished building the map for <see cref="Match"/>.</summary>
@@ -87,6 +90,12 @@ public class MapNetworkSync : MonoBehaviour
     // An unfinished client or server build is not a mismatch.
     internal bool HasMapMismatch(NetworkConnection connection) =>
         clientResults.TryGetValue(connection, out bool same) && !same;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        NextMatchClimate = null;
+    }
 
     void Awake()
     {
@@ -152,7 +161,9 @@ public class MapNetworkSync : MonoBehaviour
 
         ClimateCatalog catalog = ClimateCatalog.Load();
         System.Random random = new System.Random(MapDirector.NewSeed());
-        ClimateProfile climate = ClimateVote.Resolve(new[] { climateId }, catalog, random);
+        string wanted = string.IsNullOrEmpty(NextMatchClimate) ? climateId : NextMatchClimate;
+        NextMatchClimate = null;
+        ClimateProfile climate = ClimateVote.Resolve(new[] { wanted }, catalog, random);
         System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
         MapSelection selection = MapDirector.ChooseForMatch(climate, MapDirector.Templates.From(generator), options, random);
 

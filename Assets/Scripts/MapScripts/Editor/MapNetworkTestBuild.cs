@@ -71,21 +71,28 @@ public static class MapNetworkTestBuild
     [MenuItem("Tools/Map/Network/Build Game Test Player")]
     public static bool BuildGamePlayer()
     {
+        return BuildGamePlayer(GamePlayerPath);
+    }
+
+    static bool BuildGamePlayer(string path)
+    {
         BuildPlayerOptions options = new BuildPlayerOptions
         {
             scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
-            locationPathName = GamePlayerPath,
+            locationPathName = path,
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.Development
         };
         BuildReport report = BuildPipeline.BuildPlayer(options);
         Debug.Log("[MapNetworkTestBuild] " + report.summary.result + " in " + report.summary.totalTime.TotalSeconds.ToString("0") + " s, " +
-            (report.summary.totalSize / 1048576f).ToString("0") + " MB, " + report.summary.totalErrors + " errors -> " + GamePlayerPath);
+            (report.summary.totalSize / 1048576f).ToString("0") + " MB, " + report.summary.totalErrors + " errors -> " + path);
         return report.summary.result == BuildResult.Succeeded;
     }
 
     public static void BuildGameFromCommandLine()
     {
-        EditorApplication.Exit(BuildGamePlayer() ? 0 : 1);
+        string[] args = System.Environment.GetCommandLineArgs();
+        int index = System.Array.IndexOf(args, "-mapBuildOutput");
+        EditorApplication.Exit(BuildGamePlayer(index >= 0 && index < args.Length - 1 ? args[index + 1] : GamePlayerPath) ? 0 : 1);
     }
 }
