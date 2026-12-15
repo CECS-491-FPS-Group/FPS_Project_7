@@ -3164,7 +3164,6 @@ MonoBehaviour:
   readyButtonImage: {fileID: 1339364881}
   readyButtonText: {fileID: 810421356}
   startGameButton: {fileID: 415294518}
-  clientSceneReadyTimeoutSeconds: 15
   maximumReportedPing: 60000
   maximumPlayers: 4
 --- !u!4 &885133746
@@ -7315,3 +7314,4 @@ SceneRoots:
   - {fileID: 599530807}
   - {fileID: 814413}
   - {fileID: 885133746}
+

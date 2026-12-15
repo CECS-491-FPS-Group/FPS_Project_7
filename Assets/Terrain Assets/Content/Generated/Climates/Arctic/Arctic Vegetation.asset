@@ -1,0 +1,131 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70f1710b13345ec47b193d715d0da4f7, type: 3}
+  m_Name: Arctic Vegetation
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationSet
+  prototypes:
+  - name: Frosted Fir
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 74fb7c748d53c684a89cf36ff9235c1f, type: 2}
+    densityPerHectare: 24
+    minSpacing: 4.5
+    clusterScale: 90
+    clusterCoverage: 0.5
+    clusterSoftness: 0.15
+    heightRange: {x: 0.05, y: 0.72}
+    slopeRange: {x: 0, y: 32}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.3
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Dead Tree
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: c157201e2a4984043a7fcd0f7fa24cb9, type: 2}
+    densityPerHectare: 3
+    minSpacing: 8
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.2
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Boulder
+    kind: 2
+    prefab: {fileID: 5889121623907014664, guid: 42d7f5754be50f044a9ffa05aaeceabe, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 2
+    minSpacing: 7
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 45}
+    minAboveWater: 0
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 1.2, y: 2.6}
+    alignToGround: 0
+    randomTilt: 15
+    sink: 0.4
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  - name: Rock Outcrop
+    kind: 2
+    prefab: {fileID: 8678229500622667714, guid: e37b76f5a7c9066479c7c78234627539, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 1
+    minSpacing: 12
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 15, y: 50}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.7, y: 1.3}
+    alignToGround: 0.7
+    randomTilt: 2
+    sink: 0.8
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  grass:
+    enabled: 0
+    densityPerSquareMetre: 4
+    baseColour: {r: 0.16, g: 0.24, b: 0.07, a: 1}
+    tipColour: {r: 0.52, g: 0.62, b: 0.25, a: 1}
+    dryColour: {r: 0.62, g: 0.56, b: 0.3, a: 1}
+    dryAmount: 0.3
+    bladeHeight: {x: 0.25, y: 0.6}
+    bladeWidth: 0.05
+    heightRange: {x: 0, y: 0.75}
+    maxSlope: 32
+    minAboveWater: 0.6
+    roadClearance: 1
+    patchScale: 22
+    patchCoverage: 0.75
+    drawDistance: 70

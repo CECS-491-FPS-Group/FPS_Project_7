@@ -15,8 +15,8 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 {
     private const string GameplaySceneName = "RoundImplementation";
     private const string LobbySceneName = "LobbyScene_v1";
+    private const float MapReadyTimeout = 90f;
     private const float TerrainReadyRetrySeconds = 0.75f;
-    private const float TerrainStartRecoveryDelaySeconds = 1.5f;
     private static readonly Vector2[] SpawnOffsets =
     {
         new Vector2(-4f, 0f), new Vector2(4f, 0f),
@@ -56,34 +56,39 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
     }
 
     private readonly Dictionary<NetworkConnection, NetworkObject> _players =
-        new Dictionary<NetworkConnection, NetworkObject>();
-    private readonly Dictionary<NetworkConnection, string> _playerTokens = new();
+        new Dictionary<NetworkConnection, NetworkObject>(ConnectionReferenceComparer.Instance);
+    private readonly Dictionary<NetworkConnection, string> _playerTokens = new(ConnectionReferenceComparer.Instance);
     private readonly Dictionary<string, CachedPlayerState> _cachedPlayerStates = new();
     private readonly List<string> _expiredPlayerTokens = new();
     private NetworkManager _networkManager;
     private RejoinIdentityManager _identityManager;
-    private readonly Dictionary<NetworkConnection, int> _terrainReady = new();
-    private readonly HashSet<NetworkConnection> _spawnAttempted = new();
-    private readonly Dictionary<NetworkConnection, float> _spawnRetryAt = new();
+    private readonly Dictionary<NetworkConnection, int> _terrainReady = new(ConnectionReferenceComparer.Instance);
+    private readonly Dictionary<NetworkConnection, float> _mapDeadlines = new(ConnectionReferenceComparer.Instance);
+    private readonly HashSet<NetworkConnection> _spawnAttempted = new(ConnectionReferenceComparer.Instance);
+    private readonly Dictionary<NetworkConnection, float> _spawnRetryAt = new(ConnectionReferenceComparer.Instance);
+    private readonly Dictionary<NetworkConnection, ServerGameplayValidation.RequestBudget> _combatRequests = new(ConnectionReferenceComparer.Instance);
     private TerrainGenerator _terrain;
-    private bool _reportedTerrainReady;
+    private MapNetworkSync _map;
+    private int _reportedMap;
     private float _nextTerrainReadyReportAt;
-    private float _terrainFirstObservedAt = -1f;
-    private bool _terrainRecoveryAttempted;
+    private int _mapNumber;
+    internal int NextMapNumber() => ++_mapNumber;
     private bool _returningToLobby;
     private double _nextStateSnapshotTime;
-    private float _nextSceneDiagnosticAt;
-    private string _lastSceneDiagnostic;
 
+
+    // The server's last committed lobby choice outlives both scene objects.
+    internal int MatchMinutes { get; set; } = RoundTimer.DefaultMinutes;
 
     private void Awake()
     {
         _networkManager = GetComponent<NetworkManager>();
+        if (GetComponent<MultiplayerDisplayNames>() == null) gameObject.AddComponent<MultiplayerDisplayNames>();
+        if (GetComponent<AimIncidentRecorder>() == null) gameObject.AddComponent<AimIncidentRecorder>();
+        ClientDisconnectRecovery.Install(_networkManager);
+        if (GetComponent<FileAntiCheat>() == null) gameObject.AddComponent<FileAntiCheat>();
         _identityManager = GetComponent<RejoinIdentityManager>();
         _networkManager.SceneManager.OnLoadEnd += OnSceneLoadEnd;
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnUnitySceneLoaded;
-        UnityEngine.SceneManagement.SceneManager.sceneUnloaded += OnUnitySceneUnloaded;
-        Debug.Log("[SpawnDiagnostic] GameplayPlayerSpawner Awake.", this);
         _networkManager.SceneManager.OnClientPresenceChangeEnd += OnClientPresenceChangeEnd;
         _networkManager.SceneManager.OnClientLoadedStartScenes += OnClientLoadedStartScenes;
         _networkManager.ServerManager.OnRemoteConnectionState += OnRemoteConnectionState;
@@ -111,8 +116,6 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         if (_networkManager == null) return;
 
         _networkManager.SceneManager.OnLoadEnd -= OnSceneLoadEnd;
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnUnitySceneLoaded;
-        UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= OnUnitySceneUnloaded;
         _networkManager.SceneManager.OnClientPresenceChangeEnd -= OnClientPresenceChangeEnd;
         _networkManager.SceneManager.OnClientLoadedStartScenes -= OnClientLoadedStartScenes;
         _networkManager.ServerManager.OnRemoteConnectionState -= OnRemoteConnectionState;
@@ -131,7 +134,6 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 
     private void Update()
     {
-        LogSpawnReadiness();
         if (_returningToLobby) return;
 
         if (_networkManager.IsServerStarted)
@@ -144,20 +146,17 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         if (!scene.IsValid() || !scene.isLoaded)
         {
             _terrain = null;
-            _reportedTerrainReady = false;
+            _map = null;
+            _reportedMap = 0;
             _nextTerrainReadyReportAt = 0f;
-            _terrainFirstObservedAt = -1f;
-            _terrainRecoveryAttempted = false;
             return;
         }
 
         if (_terrain == null || _terrain.gameObject.scene != scene)
         {
             _terrain = null;
-            _reportedTerrainReady = false;
+            _reportedMap = 0;
             _nextTerrainReadyReportAt = 0f;
-            _terrainFirstObservedAt = -1f;
-            _terrainRecoveryAttempted = false;
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 // Include inactive children. FishNet may initialize scene objects
@@ -165,136 +164,25 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
                 _terrain = root.GetComponentInChildren<TerrainGenerator>(true);
                 if (_terrain != null) break;
             }
-
-            if (_terrain != null)
-            {
-                _terrainFirstObservedAt = Time.unscaledTime;
-                Debug.Log(
-                    $"[GameplayPlayerSpawner] Found local terrain generator. " +
-                    $"Active={_terrain.gameObject.activeInHierarchy}, " +
-                    $"Enabled={_terrain.enabled}, " +
-                    $"Generated={_terrain.IsGenerated}.",
-                    this);
-            }
+            _map = _terrain != null ? _terrain.GetComponent<MapNetworkSync>() : null;
         }
 
-        if (_terrain == null) return;
-
-        if (!_terrain.IsGenerated)
-        {
-            TryRecoverTerrainGeneration();
-            return;
-        }
-
-        if (!_reportedTerrainReady &&
-            _networkManager.IsClientStarted &&
+        if (_map != null && _map.Match > 0 && _reportedMap != _map.Match && _terrain.IsGenerated &&
+            _terrain.Seed == _map.CurrentRecipe.seed && _networkManager.IsClientStarted &&
             _networkManager.ClientManager.Connection.IsAuthenticated &&
             Time.unscaledTime >= _nextTerrainReadyReportAt)
         {
-            bool firstAttempt = _nextTerrainReadyReportAt <= 0f;
             _networkManager.ClientManager.Broadcast(
                 new TerrainReadyMessage { Seed = _terrain.Seed },
                 Channel.Reliable);
-
-            if (firstAttempt)
-            {
-                Debug.Log(
-                    $"[GameplayPlayerSpawner] Local terrain generated; " +
-                    $"reporting seed {_terrain.Seed} to the host.",
-                    this);
-            }
-
-            _nextTerrainReadyReportAt =
-                Time.unscaledTime + TerrainReadyRetrySeconds;
+            _nextTerrainReadyReportAt = Time.unscaledTime + TerrainReadyRetrySeconds;
         }
 
-        // Revisit eligibility when either terrain generation or scene presence finishes last.
+        // The scene, colliders and full-map comparison can finish in any order.
         if (_networkManager.IsServerStarted)
         {
             foreach (NetworkConnection connection in _networkManager.ServerManager.Clients.Values)
                 TrySpawnPlayer(connection, scene);
-        }
-    }
-
-    private void OnUnitySceneLoaded(Scene scene, LoadSceneMode mode)
-    {
-        Debug.Log($"[SpawnDiagnostic] Unity loaded scene={scene.name}, mode={mode}, handle={scene.handle}.", this);
-    }
-
-    private void OnUnitySceneUnloaded(Scene scene)
-    {
-        Debug.Log($"[SpawnDiagnostic] Unity unloaded scene={scene.name}, handle={scene.handle}.", this);
-    }
-
-    private void LogSpawnReadiness()
-    {
-        if (_networkManager == null || !_networkManager.IsClientStarted ||
-            Time.unscaledTime < _nextSceneDiagnosticAt) return;
-
-        _nextSceneDiagnosticAt = Time.unscaledTime + 2f;
-        Scene gameplay = UnityEngine.SceneManagement.SceneManager.GetSceneByName(GameplaySceneName);
-        var names = new System.Text.StringBuilder();
-        for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
-        {
-            Scene loaded = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
-            names.Append($" {loaded.name}(loaded={loaded.isLoaded},handle={loaded.handle})");
-        }
-
-        int terrainCount = 0;
-        if (gameplay.IsValid() && gameplay.isLoaded)
-        {
-            foreach (GameObject root in gameplay.GetRootGameObjects())
-                terrainCount += root.GetComponentsInChildren<TerrainGenerator>(true).Length;
-        }
-
-        string status = $"[SpawnDiagnostic] Scenes:{names}; " +
-            $"GameplayValid={gameplay.IsValid()}, GameplayLoaded={gameplay.isLoaded}, " +
-            $"TerrainCount={terrainCount}, CachedTerrain={(_terrain != null)}, " +
-            $"Generated={(_terrain != null && _terrain.IsGenerated)}, " +
-            $"Reported={_reportedTerrainReady}, ReturningToLobby={_returningToLobby}.";
-        if (status != _lastSceneDiagnostic)
-        {
-            Debug.Log(status, this);
-            _lastSceneDiagnostic = status;
-        }
-    }
-
-    private void TryRecoverTerrainGeneration()
-    {
-        if (_terrain == null ||
-            _terrain.IsGenerated ||
-            _terrainRecoveryAttempted ||
-            _terrainFirstObservedAt < 0f ||
-            Time.unscaledTime - _terrainFirstObservedAt <
-                TerrainStartRecoveryDelaySeconds ||
-            GenerationScheduler.Outstanding > 0)
-        {
-            return;
-        }
-
-        _terrainRecoveryAttempted = true;
-
-        // Generate() is safe to invoke directly even if Unity missed this
-        // component's normal Start() callback. Do it only once, and only when
-        // the shared scheduler has no work, so an ordinary generation is never
-        // cleared or duplicated.
-        Debug.LogWarning(
-            $"[GameplayPlayerSpawner] Terrain generation did not start " +
-            $"automatically after {TerrainStartRecoveryDelaySeconds:0.0} " +
-            $"seconds. Starting it through the recovery path. " +
-            $"Active={_terrain.gameObject.activeInHierarchy}, " +
-            $"Enabled={_terrain.enabled}.",
-            this);
-
-        _terrain.Generate();
-
-        if (!_terrain.IsGenerated && GenerationScheduler.Outstanding == 0)
-        {
-            Debug.LogError(
-                "[GameplayPlayerSpawner] The terrain recovery call did not " +
-                "queue any generation work. Check the TerrainGenerator " +
-                "settings and whether its GameObject is active.",
-                this);
         }
     }
 
@@ -307,6 +195,12 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
             connection == null ||
             !connection.IsActive ||
             !connection.IsAuthenticated)
+        {
+            return;
+        }
+
+        if (_map != null && _map.Match > 0 &&
+            message.Seed != _map.CurrentRecipe.seed)
         {
             return;
         }
@@ -358,7 +252,7 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
             return;
         }
 
-        if (!_reportedTerrainReady)
+        if (_reportedMap == 0)
         {
             Debug.Log(
                 $"[GameplayPlayerSpawner] Host acknowledged terrain seed " +
@@ -366,14 +260,15 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
                 this);
         }
 
-        _reportedTerrainReady = true;
+        if (_map != null && _map.Match > 0)
+            _reportedMap = _map.Match;
     }
 
     private void OnClientConnectionState(ClientConnectionStateArgs args)
     {
         if (args.ConnectionState == LocalConnectionState.Stopped)
         {
-            _reportedTerrainReady = false;
+            _reportedMap = 0;
             _nextTerrainReadyReportAt = 0f;
         }
     }
@@ -394,6 +289,7 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 
             _players.Remove(args.Connection);
             _terrainReady.Remove(args.Connection);
+            _mapDeadlines.Remove(args.Connection);
             _spawnAttempted.Remove(args.Connection);
             _spawnRetryAt.Remove(args.Connection);
             if (player != null && player.IsSpawned)
@@ -434,16 +330,18 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 
         _playerTokens[connection] = playerToken;
 
-        if (_terrain == null || _terrain.gameObject.scene != scene || !_terrain.IsGenerated ||
-            !_terrainReady.TryGetValue(connection, out int clientSeed) || _spawnAttempted.Contains(connection)) return;
-        if (_spawnRetryAt.TryGetValue(connection, out float retryAt) && Time.unscaledTime < retryAt) return;
-
-        if (clientSeed != _terrain.Seed)
+        if (_spawnAttempted.Contains(connection)) return;
+        if (!MapReady(connection, scene))
         {
-            _spawnAttempted.Add(connection);
-            Debug.LogError($"[GameplayPlayerSpawner] Terrain seed mismatch for client {connection.ClientId}; player not spawned.", this);
+            // Start the clock only after FishNet confirms presence in this game scene.
+            if (!_mapDeadlines.TryGetValue(connection, out float deadline))
+                _mapDeadlines[connection] = deadline = Time.unscaledTime + MapReadyTimeout;
+            bool mismatch = _map != null && _map.gameObject.scene == scene && _map.HasMapMismatch(connection);
+            if (mismatch || Time.unscaledTime >= deadline) FailMapLoad(connection, mismatch);
             return;
         }
+        _mapDeadlines.Remove(connection);
+        if (_spawnRetryAt.TryGetValue(connection, out float retryAt) && Time.unscaledTime < retryAt) return;
 
         if (playerPrefab == null)
         {
@@ -710,12 +608,14 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
             ? playerPrefab.transform.rotation
             : Quaternion.identity;
 
-        if (!IsFinite(state.Position) ||
-            _terrain == null || !_terrain.IsGenerated ||
-            !_terrain.IsColliderReadyAt(state.Position) ||
-            !_terrain.TrySampleHeight(state.Position, out float height) ||
-            !_terrain.TryGetChunkAt(state.Position, out TerrainChunk chunk) ||
-            !TryGetFeetOffset(out float feetOffset))
+        CharacterController controller = playerPrefab != null
+            ? playerPrefab.GetComponent<CharacterController>()
+            : null;
+        if (!IsFinite(state.Position) || _terrain == null || !_terrain.IsGenerated ||
+            controller == null ||
+            !_terrain.TryGetDrySurface(state.Position, out RaycastHit hit) ||
+            hit.normal.y < Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad) ||
+            hit.collider.GetComponentInParent<BuildingInfo>() != null)
         {
             Debug.LogWarning(
                 "[GameplayPlayerSpawner] Saved rejoin position was not terrain-safe; " +
@@ -740,26 +640,35 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
             }
         }
 
-        MeshCollider collider = chunk.GameObject.GetComponent<MeshCollider>();
-        if (collider == null)
-            return false;
-
-        Bounds bounds = collider.bounds;
-        float originY = Mathf.Max(state.Position.y + 2f, Mathf.Max(height, bounds.max.y) + 1f);
-        Vector3 origin = new Vector3(state.Position.x, originY, state.Position.z);
-        if (!collider.Raycast(
-                new Ray(origin, Vector3.down),
-                out RaycastHit hit,
-                origin.y - bounds.min.y + 1f))
-        {
-            return false;
-        }
-
+        Vector3 scale = playerPrefab.transform.lossyScale;
+        float halfHeight = Mathf.Max(controller.height * Mathf.Abs(scale.y) * 0.5f,
+            controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)));
+        float feetOffset = halfHeight - controller.center.y * scale.y;
         float minimumY = hit.point.y + feetOffset + 0.05f;
         position = new Vector3(
             state.Position.x,
             Mathf.Max(state.Position.y, minimumY),
             state.Position.z);
+
+        float radius = Mathf.Max(0.01f,
+            controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)) - 0.01f);
+        Vector3 centre = position + Vector3.Scale(controller.center, scale);
+        Collider[] overlaps = Physics.OverlapCapsule(
+            centre + Vector3.up * (halfHeight - radius),
+            centre - Vector3.up * (halfHeight - radius),
+            radius,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+        if (overlaps.Length > 0)
+        {
+            Debug.LogWarning(
+                "[GameplayPlayerSpawner] Saved rejoin position is blocked; " +
+                "using a normal spawn while preserving health and weapons.",
+                this);
+            position = default;
+            return false;
+        }
+
         rotation = Quaternion.Euler(0f, state.Rotation.eulerAngles.y, 0f);
         return true;
     }
@@ -807,24 +716,52 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
                !float.IsNaN(value.z) && !float.IsInfinity(value.z);
     }
 
+    private bool MapReady(NetworkConnection connection, Scene scene) =>
+        _terrain != null && _terrain.gameObject.scene == scene && _terrain.IsGenerated &&
+        _map != null && _map.generator == _terrain && _map.CurrentRecipe.seed == _terrain.Seed &&
+        _terrainReady.TryGetValue(connection, out int seed) && seed == _terrain.Seed &&
+        _map.IsClientOnSameMap(connection);
+
+    private void FailMapLoad(NetworkConnection connection, bool mismatch)
+    {
+        _spawnAttempted.Add(connection);
+        Debug.LogWarning($"[GameplayPlayerSpawner] Client {connection.ClientId} map {(mismatch ? "mismatch" : "timeout")}.", this);
+        if (connection.IsLocalClient)
+        {
+            ReturnToLobby();
+            return;
+        }
+        try
+        {
+            _networkManager.ServerManager.Broadcast(connection, new ClientDisconnectRecovery.Notice
+                { Reason = DisconnectNoticeState.MapSync }, true, Channel.Reliable);
+        }
+        finally { connection.Disconnect(false); }
+    }
+
     public bool TryGetRespawnPosition(NetworkObject player, out Vector3 position)
     {
         position = default;
         if (_returningToLobby || !_networkManager.IsServerStarted || player == null || !player.IsSpawned ||
             !player.Owner.IsActive || !player.Owner.IsAuthenticated ||
             !_players.TryGetValue(player.Owner, out NetworkObject registered) || registered != player ||
-            _terrain == null || !_terrain.IsGenerated || _terrain.gameObject.scene != player.gameObject.scene ||
-            !_terrainReady.TryGetValue(player.Owner, out int seed) || seed != _terrain.Seed) return false;
+            !MapReady(player.Owner, player.gameObject.scene)) return false;
         return TryGetSpawnPosition(out position, player);
     }
 
     private bool TryGetSpawnPosition(out Vector3 position, NetworkObject excludedPlayer = null)
     {
         position = default;
-        if (!TryGetFeetOffset(out float feetOffset)) return false;
-        Vector2 centre = _terrain.worldSettings.WorldCentre(_terrain.MeshWorldSize);
+        CharacterController controller = playerPrefab.GetComponent<CharacterController>();
+        if (controller == null) return false;
 
-        foreach (Vector2 offset in SpawnOffsets)
+        Vector3 scale = playerPrefab.transform.lossyScale;
+        float halfHeight = Mathf.Max(controller.height * Mathf.Abs(scale.y) * 0.5f,
+            controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)));
+        float feetOffset = halfHeight - controller.center.y * scale.y;
+        Vector2 centre = _terrain.ActiveWorldSettings.WorldCentre(_terrain.MeshWorldSize);
+
+        foreach (Vector2 offset in SpawnCandidates())
         {
             Vector3 candidate = new Vector3(centre.x + offset.x, 0f, centre.y + offset.y);
             bool separated = true;
@@ -839,23 +776,42 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
                 }
             }
 
-            if (!separated || !_terrain.IsColliderReadyAt(candidate) ||
-                !_terrain.TrySampleHeight(candidate, out float height) ||
-                !_terrain.TryGetChunkAt(candidate, out TerrainChunk chunk)) continue;
+            if (!separated || !_terrain.TryGetDrySurface(candidate, out RaycastHit hit) ||
+                hit.normal.y < Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad)) continue;
 
-            // Target this generated chunk directly, never another player's collider.
-            MeshCollider collider = chunk.GameObject.GetComponent<MeshCollider>();
-            if (collider == null) continue;
-            Bounds bounds = collider.bounds;
-            Vector3 origin = new Vector3(candidate.x, Mathf.Max(height, bounds.max.y) + 1f, candidate.z);
-            if (!collider.Raycast(new Ray(origin, Vector3.down), out RaycastHit hit,
-                origin.y - bounds.min.y + 1f)) continue;
+            // The highest dry surface can be a furnished building's enclosed roof.
+            // Skip the footprint here, retaining bridge decks and the normal terrain search.
+            if (hit.collider.GetComponentInParent<BuildingInfo>() != null) continue;
 
             position = new Vector3(candidate.x, hit.point.y + feetOffset + 0.05f, candidate.z);
+            float radius = Mathf.Max(0.01f, controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)) - 0.01f);
+            Vector3 centre3D = position + Vector3.Scale(controller.center, scale);
+            Collider[] overlaps = Physics.OverlapCapsule(centre3D + Vector3.up * (halfHeight - radius),
+                centre3D - Vector3.up * (halfHeight - radius), radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            bool blocked = false;
+            foreach (Collider overlap in overlaps)
+                if (excludedPlayer == null || !overlap.transform.IsChildOf(excludedPlayer.transform)) { blocked = true; break; }
+            if (blocked) continue;
             return true;
         }
 
         return false;
+    }
+
+    // Generated maps can put cliffs, water or buildings at the centre, so the fixed spots are followed by rings out to the edge.
+    private IEnumerable<Vector2> SpawnCandidates()
+    {
+        foreach (Vector2 offset in SpawnOffsets) yield return offset;
+        float reach = _terrain.WorldSize * 0.5f - 12f;
+        for (float radius = 18f; radius <= reach; radius += 8f)
+        {
+            int count = Mathf.Max(12, Mathf.RoundToInt(2f * Mathf.PI * radius / 10f));
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (i + radius * 0.13f) * 2f * Mathf.PI / count;
+                yield return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            }
+        }
     }
 
     public void ReturnToLobby()
@@ -885,8 +841,6 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
 
     private void OnSceneLoadEnd(SceneLoadEndEventArgs args)
     {
-        foreach (Scene loaded in args.LoadedScenes)
-            Debug.Log($"[SpawnDiagnostic] FishNet load end: scene={loaded.name}, loaded={loaded.isLoaded}, handle={loaded.handle}.", this);
         foreach (Scene scene in args.LoadedScenes)
         {
             if (scene.name != LobbySceneName) continue;
@@ -904,13 +858,14 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
         _cachedPlayerStates.Clear();
         _expiredPlayerTokens.Clear();
         _terrainReady.Clear();
+        _mapDeadlines.Clear();
         _spawnAttempted.Clear();
         _spawnRetryAt.Clear();
+        _combatRequests.Clear();
         _terrain = null;
-        _reportedTerrainReady = false;
+        _map = null;
+        _reportedMap = 0;
         _nextTerrainReadyReportAt = 0f;
-        _terrainFirstObservedAt = -1f;
-        _terrainRecoveryAttempted = false;
         _nextStateSnapshotTime = 0d;
     }
 
@@ -925,8 +880,10 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
             _players.Remove(connection);
             _playerTokens.Remove(connection);
             _terrainReady.Remove(connection);
+            _mapDeadlines.Remove(connection);
             _spawnAttempted.Remove(connection);
             _spawnRetryAt.Remove(connection);
+            _combatRequests.Remove(connection);
         }
     }
 
@@ -937,6 +894,19 @@ public sealed class GameplayPlayerSpawner : MonoBehaviour
             StopAllCoroutines();
             ClearGameplayState();
             _returningToLobby = false;
+            _mapNumber = 0;
+            MatchMinutes = RoundTimer.DefaultMinutes;
         }
+    }
+
+    internal bool TryConsumeCombatRequest(NetworkConnection connection, double serverRequestRate)
+    {
+        if (!_networkManager.IsServerStarted || connection == null || !connection.IsActive || !connection.IsAuthenticated) return false;
+        if (!_combatRequests.TryGetValue(connection, out var budget))
+        {
+            budget = new ServerGameplayValidation.RequestBudget(serverRequestRate, serverRequestRate);
+            _combatRequests.Add(connection, budget);
+        }
+        return budget.TryConsume(Time.realtimeSinceStartupAsDouble);
     }
 }

@@ -1,0 +1,218 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70f1710b13345ec47b193d715d0da4f7, type: 3}
+  m_Name: Hillside Vegetation
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationSet
+  prototypes:
+  - name: Oak
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 1ea5729a6a8bae649a785dabf2ae2450, type: 2}
+    densityPerHectare: 14
+    minSpacing: 7
+    clusterScale: 110
+    clusterCoverage: 0.45
+    clusterSoftness: 0.18
+    heightRange: {x: 0.08, y: 0.78}
+    slopeRange: {x: 0, y: 28}
+    minAboveWater: 1
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.25}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.25
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Birch
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 1dafcde57ab108a40aa9732ceda08769, type: 2}
+    densityPerHectare: 7
+    minSpacing: 5
+    clusterScale: 70
+    clusterCoverage: 0.35
+    clusterSoftness: 0.15
+    heightRange: {x: 0.08, y: 0.8}
+    slopeRange: {x: 0, y: 26}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.2
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Pine
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 24cda7dde6a44604cb4f7fcf550cd596, type: 2}
+    densityPerHectare: 5
+    minSpacing: 6
+    clusterScale: 90
+    clusterCoverage: 0.25
+    clusterSoftness: 0.15
+    heightRange: {x: 0.3, y: 0.95}
+    slopeRange: {x: 0, y: 32}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.2
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Shrub
+    kind: 1
+    prefab: {fileID: 8907436321001007301, guid: f0179a23b3165b84fa116e0e7402b6fd, type: 3}
+    variants:
+    - {fileID: 4794676240194333869, guid: 7fd2539878a75b745b1e71058c1b0474, type: 3}
+    - {fileID: 6180467146597346248, guid: ca417f7c5e0833149acc4e94b2ce6422, type: 3}
+    - {fileID: 1967055761156708574, guid: feb27fa987f901348a53436ced9f1a7b, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 14
+    minSpacing: 3
+    clusterScale: 50
+    clusterCoverage: 0.5
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.8, y: 1.3}
+    alignToGround: 0.4
+    randomTilt: 2
+    sink: 0.05
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 220
+  - name: Small Shrub
+    kind: 1
+    prefab: {fileID: 3852331231179376013, guid: 82246048f83108740b1210a52d270b83, type: 3}
+    variants:
+    - {fileID: 9128874507947114756, guid: a2e69aedad1b8f54796589efabb9d177, type: 3}
+    - {fileID: 6047077804339393359, guid: 372e272ebc4800c42a9f44530b8de3e9, type: 3}
+    - {fileID: 2315313017698645786, guid: 7f1cd90aee1993e4a9d69234d0c57643, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 30
+    minSpacing: 1.5
+    clusterScale: 35
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 2, y: 3.2}
+    alignToGround: 0.6
+    randomTilt: 2
+    sink: 0.02
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 120
+  - name: Mossy Rocks
+    kind: 2
+    prefab: {fileID: 3566734992799554945, guid: 1e2cd01f442646b4d85485e38de478ec, type: 3}
+    variants:
+    - {fileID: 3771993899522145411, guid: 1a627e07bf6e40447baacaffb7726158, type: 3}
+    - {fileID: 2723813002032156351, guid: fc24db9bf2678af4c83eec66c3ac93a9, type: 3}
+    - {fileID: 7648109915358055834, guid: b7ad10062fac98f4185feac109f7e234, type: 3}
+    - {fileID: 1876582470765355485, guid: 8ffe138610a1a81459adcb025653b313, type: 3}
+    - {fileID: 4629262012199559292, guid: dcb8cc7ade39be54e92c5a9d12571576, type: 3}
+    - {fileID: 1192085648569783424, guid: b9674561018e88b40bbb294c33fdcd36, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 3
+    minSpacing: 4
+    clusterScale: 60
+    clusterCoverage: 0.3
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 40}
+    minAboveWater: 0
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 0.8, y: 1.6}
+    alignToGround: 0.6
+    randomTilt: 2
+    sink: 0.2
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  - name: Boulder
+    kind: 2
+    prefab: {fileID: 5889121623907014664, guid: 42d7f5754be50f044a9ffa05aaeceabe, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 1
+    minSpacing: 8
+    clusterScale: 80
+    clusterCoverage: 0.25
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 45}
+    minAboveWater: 0.8
+    roadClearance: 2.5
+    plotClearance: 2
+    scaleRange: {x: 1.2, y: 2.4}
+    alignToGround: 0.3
+    randomTilt: 12
+    sink: 0.3
+    collider: 3
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 1
+    castShadows: 1
+    drawDistance: 450
+  grass:
+    enabled: 1
+    densityPerSquareMetre: 4.5
+    baseColour: {r: 0.16862746, g: 0.23921569, b: 0.07058824, a: 1}
+    tipColour: {r: 0.5411765, g: 0.6509804, b: 0.2901961, a: 1}
+    dryColour: {r: 0.7137255, g: 0.65882355, b: 0.39607844, a: 1}
+    dryAmount: 0.25
+    bladeHeight: {x: 0.3, y: 0.65}
+    bladeWidth: 0.05
+    heightRange: {x: 0, y: 0.8}
+    maxSlope: 30
+    minAboveWater: 0.6
+    roadClearance: 1
+    patchScale: 22
+    patchCoverage: 0.8
+    drawDistance: 75

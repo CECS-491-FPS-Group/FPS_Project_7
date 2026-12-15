@@ -1,4 +1,6 @@
 using FishNet.Object;
+using FishNet.Connection;
+using FishNet.Object.Synchronizing;
 using FishNet.Component.Transforming;
 using StarterAssets;
 using UnityEngine;
@@ -25,6 +27,22 @@ public class PlayerCameraSetup : NetworkBehaviour
     private Collider[] _deathColliders;
     private bool[] _collisionBeforeDeath;
     private bool _collisionSuppressed;
+    private readonly SyncVar<bool> _crouching = new();
+    private PlayerPosture _posture;
+    private LocalPlayerControls _controls;
+    private ServerGameplayValidation.RequestBudget _stanceRequests;
+    private double _nextStanceLog;
+    public bool Crouched => _crouching.Value;
+    public Vector3 ServerBodyOrigin => transform.TransformPoint(GetComponent<CharacterController>().center);
+    public Vector3 ServerShotOrigin
+    {
+        get
+        {
+            // RPC ordering can precede Update: ray origin must reflect approved stance now.
+            _posture.Apply(_crouching.Value && (_health == null || _health.CanAct));
+            return _posture.AimOrigin;
+        }
+    }
 
     private void Awake()
     {
@@ -35,6 +53,9 @@ public class PlayerCameraSetup : NetworkBehaviour
         if (GetComponent<ApprovedMovementBoost>() == null) gameObject.AddComponent<ApprovedMovementBoost>();
         SetupSoldierVisual();
         SetLocalControl(false);
+        _posture = gameObject.AddComponent<PlayerPosture>();
+        _controls = gameObject.AddComponent<LocalPlayerControls>();
+        gameObject.AddComponent<PlayerDeathVisual>();
     }
 
     private void SetupSoldierVisual()
@@ -72,6 +93,8 @@ public class PlayerCameraSetup : NetworkBehaviour
         base.OnStartClient();
 
         SetLocalControl(base.IsOwner);
+        CosmeticCorpse.IgnoreForPlayer(gameObject);
+        _posture.Initialize();
 
         string devices = "none";
         if (_playerInput && _playerInput.devices.Count > 0)
@@ -88,6 +111,7 @@ public class PlayerCameraSetup : NetworkBehaviour
     public override void OnStopClient()
     {
         SetLocalControl(false);
+        _posture.Apply(false);
         base.OnStopClient();
     }
 
@@ -95,7 +119,9 @@ public class PlayerCameraSetup : NetworkBehaviour
     {
         SetMovementControl(enabled && (_health == null || _health.CanAct));
         if (playerCamera) playerCamera.enabled = enabled;
-        if (audioListener) audioListener.enabled = enabled;
+        if (audioListener) audioListener.enabled = false;
+        if (enabled) IntegrationAudio.RegisterOwnerCamera(playerCamera);
+        else IntegrationAudio.ReleaseOwnerCamera(playerCamera);
         if (playerUI) playerUI.enabled = enabled;
         UpdateBodyVisibility();
     }
@@ -103,9 +129,40 @@ public class PlayerCameraSetup : NetworkBehaviour
     private void Update()
     {
         UpdateDeathCollision();
-        bool allowed = IsClientInitialized && IsOwner && (_health == null || _health.CanAct);
+        if (IsServerInitialized && _health != null && !_health.CanAct) _crouching.Value = false;
+        if (IsClientInitialized || IsServerInitialized) _posture.Apply(_crouching.Value && (_health == null || _health.CanAct));
+        bool allowed = IsClientInitialized && IsOwner && (_health == null || _health.CanAct) && (_controls == null || !_controls.MenuOpen);
         if (allowed != _movementEnabled) SetMovementControl(allowed);
         UpdateBodyVisibility();
+    }
+
+    private void OnDestroy() => IntegrationAudio.ReleaseOwnerCamera(playerCamera);
+
+    public override void OnStartServer()
+    {
+        base.OnStartServer(); _crouching.Value = false;
+        _stanceRequests = new ServerGameplayValidation.RequestBudget(8, 8);
+        _posture.Initialize();
+    }
+    public void RequestLocalStance(bool crouched) { if (IsClientInitialized && IsOwner) RequestStance(crouched); }
+    [ServerRpc(RequireOwnership = true)]
+    private void RequestStance(bool crouched, NetworkConnection sender = null)
+    {
+        if (!IsServerInitialized || !IsSpawned || sender == null || sender != Owner || !sender.IsActive ||
+            !sender.IsAuthenticated || _health == null || !_health.CanAct ||
+            _stanceRequests == null || !_stanceRequests.TryConsume(Time.realtimeSinceStartupAsDouble)) return;
+        if (_crouching.Value == crouched) return;
+        if (!crouched && !_posture.CanStand())
+        {
+            if (Time.realtimeSinceStartupAsDouble >= _nextStanceLog)
+            { _nextStanceLog = Time.realtimeSinceStartupAsDouble + 2; Debug.Log($"[Stance] owner={OwnerId} stand blocked by clearance."); }
+            return;
+        }
+        bool changed = _crouching.Value != crouched;
+        _crouching.Value = crouched;
+        _posture.Apply(crouched);
+        if (changed && Time.realtimeSinceStartupAsDouble >= _nextStanceLog)
+        { _nextStanceLog = Time.realtimeSinceStartupAsDouble + 2; Debug.Log($"[Stance] owner={OwnerId} crouched={crouched} server approved."); }
     }
 
     private void UpdateDeathCollision()
@@ -115,6 +172,7 @@ public class PlayerCameraSetup : NetworkBehaviour
         {
             if (!_collisionSuppressed)
             {
+                GetComponent<PlayerDeathVisual>()?.Show();
                 // Capture after FishNet configures the remote CharacterController.
                 _deathColliders = GetComponentsInChildren<Collider>(true);
                 _collisionBeforeDeath = new bool[_deathColliders.Length];
@@ -127,15 +185,18 @@ public class PlayerCameraSetup : NetworkBehaviour
         }
         else if (_collisionSuppressed)
         {
+            GetComponent<PlayerDeathVisual>()?.Clear();
             for (int i = 0; i < _deathColliders.Length; i++)
                 if (_deathColliders[i] != null) _deathColliders[i].enabled = _collisionBeforeDeath[i];
             _collisionSuppressed = false;
+            CosmeticCorpse.IgnoreForPlayer(gameObject);
         }
     }
 
     private void UpdateBodyVisibility()
     {
-        bool visible = IsClientInitialized && !IsOwner && (_health == null || !_health.IsDead);
+        bool visible = IsClientInitialized && !IsOwner && (_health == null || !_health.IsDead) &&
+            (MatchBoosts.Instance == null || !MatchBoosts.Instance.ClientInvisible(OwnerId));
         if (_bodyRenderers != null)
             foreach (Renderer body in _bodyRenderers)
                 if (body != null && body.enabled != visible) body.enabled = visible;
@@ -177,5 +238,6 @@ public class PlayerCameraSetup : NetworkBehaviour
 
         if (_playerInput) _playerInput.enabled = enabled;
         if (_controller) _controller.enabled = enabled;
+        if (enabled) CosmeticCorpse.IgnoreForPlayer(gameObject);
     }
 }

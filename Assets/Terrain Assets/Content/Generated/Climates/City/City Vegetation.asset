@@ -1,0 +1,259 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70f1710b13345ec47b193d715d0da4f7, type: 3}
+  m_Name: City Vegetation
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationSet
+  prototypes:
+  - name: Dead Tree
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: c157201e2a4984043a7fcd0f7fa24cb9, type: 2}
+    densityPerHectare: 4
+    minSpacing: 6
+    clusterScale: 70
+    clusterCoverage: 0.5
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 1.5
+    plotClearance: 1
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.2
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Oak
+    kind: 0
+    prefab: {fileID: 0}
+    variants: []
+    proceduralTree: {fileID: 11400000, guid: 1ea5729a6a8bae649a785dabf2ae2450, type: 2}
+    densityPerHectare: 2
+    minSpacing: 7
+    clusterScale: 70
+    clusterCoverage: 0.3
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 1.5
+    plotClearance: 1
+    scaleRange: {x: 0.7, y: 1}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.2
+    collider: 1
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 700
+  - name: Shrub
+    kind: 1
+    prefab: {fileID: 8907436321001007301, guid: f0179a23b3165b84fa116e0e7402b6fd, type: 3}
+    variants:
+    - {fileID: 4794676240194333869, guid: 7fd2539878a75b745b1e71058c1b0474, type: 3}
+    - {fileID: 6180467146597346248, guid: ca417f7c5e0833149acc4e94b2ce6422, type: 3}
+    - {fileID: 1967055761156708574, guid: feb27fa987f901348a53436ced9f1a7b, type: 3}
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 6
+    minSpacing: 3
+    clusterScale: 70
+    clusterCoverage: 0.4
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 0.5
+    plotClearance: 0.5
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 220
+  - name: Barrier
+    kind: 2
+    prefab: {fileID: 6496696255561344964, guid: 93bea9d5c2c3dcd43be7939c385aa54d, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 3
+    minSpacing: 5
+    clusterScale: 70
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 0.3
+    plotClearance: 0.5
+    scaleRange: {x: 0.85, y: 1.2}
+    alignToGround: 1
+    randomTilt: 0
+    sink: 0.02
+    collider: 2
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 450
+  - name: Covered Car
+    kind: 2
+    prefab: {fileID: 2547607011837550430, guid: 6d57e9226b689344caf1241ff218ad77, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 2
+    minSpacing: 7
+    clusterScale: 70
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 0.3
+    plotClearance: 0.5
+    scaleRange: {x: 1, y: 1}
+    alignToGround: 1
+    randomTilt: 0
+    sink: 0
+    collider: 2
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 450
+  - name: Barrel
+    kind: 2
+    prefab: {fileID: 1402828180548892475, guid: b0d7b9fb5218d2140b40dffe404730d5, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 3
+    minSpacing: 2
+    clusterScale: 70
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 0
+    plotClearance: 0.3
+    scaleRange: {x: 1, y: 1}
+    alignToGround: 0
+    randomTilt: 0
+    sink: 0
+    collider: 2
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 450
+  - name: Tyre
+    kind: 1
+    prefab: {fileID: 8380266783027082233, guid: 7154acc7bfac5a04699fe7333f5568db, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 3
+    minSpacing: 2
+    clusterScale: 70
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 0
+    plotClearance: 0.3
+    scaleRange: {x: 1, y: 1}
+    alignToGround: 0
+    randomTilt: 20
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 120
+  - name: Trash Bag
+    kind: 1
+    prefab: {fileID: 413632554304964864, guid: 6552875f0cd58544fa09668ed9f77545, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 4
+    minSpacing: 1.5
+    clusterScale: 70
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 0
+    plotClearance: 0.2
+    scaleRange: {x: 0.9, y: 1.2}
+    alignToGround: 0
+    randomTilt: 2
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 100
+  - name: Wheel Rim
+    kind: 1
+    prefab: {fileID: 4302405660082498058, guid: 59d1e7cfba625394f927f4e964adec42, type: 3}
+    variants: []
+    proceduralTree: {fileID: 0}
+    densityPerHectare: 2
+    minSpacing: 2
+    clusterScale: 70
+    clusterCoverage: 0.6
+    clusterSoftness: 0.15
+    heightRange: {x: 0, y: 1}
+    slopeRange: {x: 0, y: 30}
+    minAboveWater: 0.8
+    roadClearance: 0
+    plotClearance: 0.3
+    scaleRange: {x: 1, y: 1}
+    alignToGround: 0
+    randomTilt: 25
+    sink: 0.15
+    collider: 0
+    colliderRadius: 0
+    colliderHeight: 0
+    walkable: 0
+    castShadows: 1
+    drawDistance: 100
+  grass:
+    enabled: 1
+    densityPerSquareMetre: 1.5
+    baseColour: {r: 0.22745098, g: 0.25882354, b: 0.1254902, a: 1}
+    tipColour: {r: 0.5411765, g: 0.5411765, b: 0.2901961, a: 1}
+    dryColour: {r: 0.6117647, g: 0.56078434, b: 0.36078432, a: 1}
+    dryAmount: 0.4
+    bladeHeight: {x: 0.2, y: 0.5}
+    bladeWidth: 0.05
+    heightRange: {x: 0, y: 1}
+    maxSlope: 25
+    minAboveWater: 0.6
+    roadClearance: 0.5
+    patchScale: 14
+    patchCoverage: 0.4
+    drawDistance: 60

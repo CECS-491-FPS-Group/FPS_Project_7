@@ -5,7 +5,7 @@ public static class HeightMapGenerator {
 	public static HeightMap GenerateHeightMap(int width, int height, HeightMapSettings settings, HeightMapContext context) {
 		float[,] values = Noise.GenerateNoiseMap (width, height, settings.noiseSettings, context);
 
-		AnimationCurve heightCurve_threadsafe = new AnimationCurve (settings.heightCurve.keys);
+		HeightShape shape = HeightShape.From (settings);
 
 		bool applyFalloff = settings.useFalloff && context.Falloff.Enabled;
 		LayoutCarver carver = context.Layout != null ? new LayoutCarver (context.Layout) : null;
@@ -19,7 +19,7 @@ public static class HeightMapGenerator {
 				Vector2 world = context.IndexToWorld (i, j);
 				float falloff = applyFalloff ? context.Falloff.Evaluate (world) : 0f;
 
-				float value = TerrainHeightField.Combine (values [i, j], falloff, applyFalloff, heightCurve_threadsafe, settings.heightMultiplier);
+				float value = TerrainHeightField.Combine (values [i, j], falloff, applyFalloff, shape);
 
 				if (carver != null) {
 					float mask;
@@ -45,7 +45,7 @@ public static class HeightMapGenerator {
 
 public struct HeightMap {
 	public readonly float[,] values;
-	/// <summary>1 where the layout carved a road or building pad, 0 on natural terrain. Null when there is no layout.</summary>
+	/// <summary>1 where the layout carved a road or building pad, 0 on natural terrain.</summary>
 	public readonly float[,] surfaceMask;
 	public readonly float minValue;
 	public readonly float maxValue;

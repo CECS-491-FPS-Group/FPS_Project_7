@@ -1,26 +1,22 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// Applies the layout to terrain heights. One instance per chunk worker: the layout itself is
-/// shared and read-only, but the query buffers are not, so they live here.
-/// </summary>
+/// <summary>Applies the layout to terrain heights.</summary>
 public sealed class LayoutCarver
 {
     readonly WorldLayout layout;
     readonly List<int> roadBuffer = new List<int>(32);
     readonly List<int> plotBuffer = new List<int>(16);
 
+    /// <summary>Ground stays level this far past the road edge before it blends back into the hillside.</summary>
+    public const float FlatVerge = 2f;
+
     public LayoutCarver(WorldLayout layout)
     {
         this.layout = layout;
     }
 
-    /// <summary>
-    /// Blends natural terrain toward road and pad heights.
-    /// <paramref name="surfaceMask"/> is 1 on a fully carved surface and 0 on untouched terrain;
-    /// the texture layer uses it to paint roads.
-    /// </summary>
+    /// <summary>Blends natural terrain toward road and pad heights. The mask marks building pads; roads are painted from the road surface field.</summary>
     public float Apply(Vector2 worldXZ, float height, out float surfaceMask)
     {
         surfaceMask = 0f;
@@ -55,13 +51,12 @@ public sealed class LayoutCarver
         RoadNetwork roads = layout.Roads;
         if (roads != null && roads.SegmentCount > 0)
         {
-            RoadSample road = roads.Sample(worldXZ, 0f, roadBuffer);
+            RoadSample road = roads.SampleSurface(worldXZ, roadBuffer);
 
-            if (road.Hit && road.Distance < roads.MaxInfluence)
+            if (road.Hit && !road.Bridge && road.Distance < roads.MaxInfluence)
             {
-                float blend = SmoothStep(roads.HalfWidth, roads.MaxInfluence, road.Distance);
+                float blend = SmoothStep(Mathf.Min(roads.HalfWidth + FlatVerge, roads.MaxInfluence - 1f), roads.MaxInfluence, road.Distance);
                 height = Mathf.Lerp(road.Height, height, blend);
-                surfaceMask = Mathf.Max(surfaceMask, 1f - blend);
             }
         }
 

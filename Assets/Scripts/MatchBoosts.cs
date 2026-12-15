@@ -13,27 +13,27 @@ using UnityEngine;
 public sealed class MatchBoosts : MonoBehaviour
 {
     public static MatchBoosts Instance { get; private set; }
-    public enum Kind { None, Shield, Speed, Jump, Damage }
+    public enum Kind { None, Shield, Speed, Jump, Damage, Armor, Invisibility }
     public struct Pickup { public int Id; public Vector3 Position; public Kind Type; public double Expires; }
     public struct Effect { public int ClientId; public Kind Type; public double Expires; }
     public struct State : IBroadcast { public Pickup[] Pickups; public Effect[] Effects; }
     public float duration = 20f;
     private readonly List<Pickup> _pickups = new();
     private readonly Dictionary<string, Effect> _effects = new();
-    private readonly Dictionary<NetworkConnection, string> _tokensByConnection = new();
+    private readonly Dictionary<NetworkConnection, string> _tokensByConnection = new(ConnectionReferenceComparer.Instance);
     private readonly Dictionary<int, GameObject> _visuals = new();
     private readonly Dictionary<int, Effect> _clientEffects = new();
     private NetworkManager _manager;
     private RejoinIdentityManager _identityManager;
-    private RoundTimer _timer;
     private TerrainGenerator _terrain;
     private double _nextSpawn, _nextSnapshot;
     private int _nextId;
     private GameObject _visualPrefab;
     private bool _loggedSnapshot;
+    private readonly CombatRayGeometry _collectionGeometry = new();
     private double Now => _manager.TimeManager.TicksToTime(_manager.TimeManager.Tick);
 
-    private void Awake() { Instance = this; _timer = GetComponent<RoundTimer>(); }
+    private void Awake() { Instance = this; }
     private void Start()
     {
         _manager = InstanceFinder.NetworkManager;
@@ -41,6 +41,7 @@ public sealed class MatchBoosts : MonoBehaviour
         if (_visualPrefab == null) Debug.LogError("[Boost] Missing Resources/BoostVisual cosmetic prefab.", this);
         _manager.ClientManager.RegisterBroadcast<State>(OnState);
         _manager.ServerManager.OnRemoteConnectionState += OnRemoteConnectionState;
+        _manager.ServerManager.OnServerConnectionState += OnServerState;
         _identityManager = _manager.GetComponent<RejoinIdentityManager>();
         if (_identityManager != null)
         {
@@ -68,6 +69,51 @@ public sealed class MatchBoosts : MonoBehaviour
         _effects.TryGetValue(playerToken, out Effect effect) && effect.Type == kind && effect.Expires > Now;
     public bool Invulnerable(NetworkConnection connection) => Has(connection, Kind.Shield);
     public float DamageMultiplier(NetworkConnection connection) => Has(connection, Kind.Damage) ? 2f : 1f;
+    // Uses this server's effect dictionary and deadline; never the client snapshot/LocalKind.
+    public bool ServerHasSpeedBoost(NetworkConnection connection) => Has(connection, Kind.Speed);
+    public Kind ServerKind(NetworkConnection connection) => _manager != null && _manager.IsServerStarted &&
+        TryGetPlayerToken(connection, out string playerToken) &&
+        _effects.TryGetValue(playerToken, out Effect effect) && effect.Expires > Now ? effect.Type : Kind.None;
+    public bool ServerMatchActive => _manager != null && RoundTimer.AllowsGameplay(this);
+    public bool ClientInvisible(int clientId) => _clientEffects.TryGetValue(clientId, out Effect effect) &&
+        effect.Type == Kind.Invisibility && _manager != null && effect.Expires > Now;
+
+    // One authority for pickups, approved development fixtures and killstreak rewards.
+    private bool ApplyServerBoost(NetworkConnection connection, Kind kind, double seconds, Health expectedPlayer = null)
+    {
+        if (!ServerMatchActive || connection == null || !connection.IsActive || !connection.IsAuthenticated ||
+            !TryGetPlayerToken(connection, out string playerToken) ||
+            kind < Kind.Shield || kind > Kind.Invisibility || !ServerGameplayValidation.Finite(seconds) || seconds <= 0) return false;
+        Health player = null;
+        foreach (NetworkObject obj in connection.Objects)
+            if (obj != null && obj.IsSpawned && obj.gameObject.scene == gameObject.scene &&
+                obj.TryGetComponent(out Health candidate) && candidate.CanAct) { player = candidate; break; }
+        if (player == null || (expectedPlayer != null && player != expectedPlayer)) return false;
+        if (kind == Kind.Armor)
+        {
+            if (!player.AddServerArmor(100)) return false;
+        }
+        // Armor is separate Health state; timed effects replace one another, not stack indefinitely.
+        // Server entitlement reads also check Expires, so a delayed Update cannot prolong a boost.
+        else _effects[playerToken] = new Effect { ClientId = connection.ClientId, Type = kind, Expires = Now + seconds };
+        _nextSnapshot = 0;
+        Debug.Log($"[Boost] Server granted {kind} to connection {connection.ClientId}.");
+        return true;
+    }
+    public void RewardServerStreak(NetworkConnection connection, int streak)
+    {
+        if (!CombatEffectRules.EarnsReward(streak) || !ServerMatchActive) return;
+        Kind kind = (Kind)CombatEffectRules.OriginalReward(UnityEngine.Random.Range(1, 5));
+        if (ApplyServerBoost(connection, kind, duration)) Debug.Log($"[Streak] owner={connection.ClientId} streak={streak} reward={kind}.");
+    }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    // Repeatable power-up compatibility tests from the host Inspector. No grant RPC is exposed.
+    public void DevelopmentGrantBoost(NetworkConnection connection, Kind kind)
+    {
+        ApplyServerBoost(connection, kind, 8d);
+    }
+#endif
     public Kind LocalKind
     {
         get
@@ -132,8 +178,7 @@ public sealed class MatchBoosts : MonoBehaviour
     private void Update()
     {
         if (_manager == null || !_manager.IsServerStarted || LanHostMigrationManager.MatchRestorePending) return;
-        bool inGame = _timer.timerIsRunning && _timer.currentState == RoundTimer.gameStates.GAME;
-        if (!inGame)
+        if (!ServerMatchActive)
         {
             if (_effects.Count > 0 || _pickups.Count > 0) _nextSnapshot = 0;
             _effects.Clear(); _pickups.Clear(); _nextSpawn = Now;
@@ -156,16 +201,10 @@ public sealed class MatchBoosts : MonoBehaviour
                 foreach (NetworkObject obj in c.Objects)
                 {
                     Health health = obj.GetComponent<Health>();
-                    if (health == null || !health.CanAct || obj.gameObject.scene.name != "RoundImplementation") continue;
+                    if (health == null) continue;
                     for (int i = _pickups.Count - 1; i >= 0; i--)
                     {
-                        if ((obj.transform.position - _pickups[i].Position).sqrMagnitude > 6.25f) continue;
-                        Pickup p = _pickups[i];
-                        _pickups.RemoveAt(i);
-                        _effects[playerToken] = new Effect { ClientId = c.ClientId, Type = p.Type, Expires = Now + duration };
-                        Debug.Log($"[Boost] Server granted {p.Type} to connection {c.ClientId}.");
-                        _nextSnapshot = 0;
-                        break;
+                        if (TryCollectServer(c, health, _pickups[i].Id)) break;
                     }
                 }
             }
@@ -175,6 +214,32 @@ public sealed class MatchBoosts : MonoBehaviour
             _nextSnapshot = Now + 0.5d;
             _manager.ServerManager.Broadcast(new State { Pickups = _pickups.ToArray(), Effects = new List<Effect>(_effects.Values).ToArray() }, true, Channel.Reliable);
         }
+    }
+
+    // Same atomic decision for the server polling loop and server-only regression fixtures.
+    // Not an RPC: clients never name pickups, expected effects, actors or round IDs.
+    internal bool TryCollectServer(NetworkConnection connection, Health player, int pickupId)
+    {
+        if (!ServerMatchActive || connection == null || !connection.IsActive || !connection.IsAuthenticated ||
+            player == null || !player.IsServerInitialized || !player.IsSpawned || !player.CanAct ||
+            !ReferenceEquals(player.Owner, connection) || player.gameObject.scene != gameObject.scene ||
+            !CombatRayGeometry.SupportedPlayerRoot(player.transform)) return false;
+        int index = -1;
+        for (int i = 0; i < _pickups.Count; i++) if (_pickups[i].Id == pickupId) { index = i; break; }
+        if (index < 0) return false;
+        Pickup pickup = _pickups[index];
+        Vector3 delta = player.transform.position - pickup.Position;
+        if (!ServerGameplayValidation.Finite(pickup.Expires) || pickup.Expires <= Now || !ServerGameplayValidation.WithinPickupRange(delta.x, delta.y, delta.z, 2.5d)) return false;
+        var capsule = player.GetComponent<CharacterController>();
+        if (capsule == null) return false;
+        Vector3 body = player.transform.TransformPoint(capsule.center);
+        if (!_collectionGeometry.OriginClear(body, player.transform) ||
+            !_collectionGeometry.WorldSegmentClear(body, pickup.Position, player.transform)) return false;
+        // One main-thread decision, with no await/RPC between grant and removal: two contenders
+        // cannot both consume this ID. Keep grant failure non-consuming and all values server-owned.
+        if (!ApplyServerBoost(connection, pickup.Type, duration, player)) return false;
+        _pickups.RemoveAt(index); _nextSnapshot = 0;
+        return true;
     }
 
     private void OnServerIdentityRegistered(
@@ -237,6 +302,15 @@ public sealed class MatchBoosts : MonoBehaviour
         }
     }
 
+    private void OnServerState(ServerConnectionStateArgs args)
+    {
+        if (args.ConnectionState != LocalConnectionState.Stopped) return;
+        _effects.Clear();
+        _tokensByConnection.Clear();
+        _pickups.Clear();
+        _nextSnapshot = 0d;
+    }
+
     private void SpawnPickup()
     {
         Vector2 centre = _terrain.worldSettings.WorldCentre(_terrain.MeshWorldSize);
@@ -244,14 +318,10 @@ public sealed class MatchBoosts : MonoBehaviour
         {
             float angle = ((_nextId + attempt) % 8) * Mathf.PI / 4;
             Vector3 point = new Vector3(centre.x + Mathf.Cos(angle) * 10f, 0f, centre.y + Mathf.Sin(angle) * 10f);
-            if (_pickups.Exists(p => new Vector2(p.Position.x - point.x, p.Position.z - point.z).sqrMagnitude < 16f) || !_terrain.IsColliderReadyAt(point) ||
-                !_terrain.TrySampleHeight(point, out float height) || !_terrain.TryGetChunkAt(point, out TerrainChunk chunk)) continue;
-            MeshCollider collider = chunk.GameObject.GetComponent<MeshCollider>();
-            if (collider == null) continue;
-            Vector3 origin = new Vector3(point.x, Mathf.Max(height, collider.bounds.max.y) + 1f, point.z);
-            if (!collider.Raycast(new Ray(origin, Vector3.down), out RaycastHit hit, origin.y - collider.bounds.min.y + 1f)) continue;
+            if (_pickups.Exists(p => new Vector2(p.Position.x - point.x, p.Position.z - point.z).sqrMagnitude < 16f) ||
+                !_terrain.TryGetDrySurface(point, out RaycastHit hit)) continue;
             _pickups.Add(new Pickup { Id = ++_nextId, Position = hit.point + Vector3.up * 0.8f,
-                Type = (Kind)(1 + (_nextId - 1) % 4), Expires = Now + 30d });
+                Type = (Kind)(1 + (_nextId - 1) % 6), Expires = Now + 30d });
             _nextSnapshot = 0;
             break;
         }
@@ -279,7 +349,8 @@ public sealed class MatchBoosts : MonoBehaviour
             visual.transform.position = pickup.Position;
             visual.transform.localScale = Vector3.one * 0.65f;
             visual.GetComponent<Renderer>().material.color = pickup.Type switch
-            { Kind.Shield => Color.cyan, Kind.Speed => Color.green, Kind.Jump => Color.yellow, _ => Color.red };
+            { Kind.Shield => Color.cyan, Kind.Speed => Color.green, Kind.Jump => Color.yellow,
+                Kind.Armor => Color.gray, Kind.Invisibility => new Color(.65f, .3f, .95f), _ => Color.red };
             _visuals.Add(pickup.Id, visual);
             Debug.Log($"[Boost] Client {_manager.ClientManager.Connection.ClientId} showing pickup {pickup.Id} ({pickup.Type}) at {pickup.Position}.", this);
         }
@@ -292,6 +363,7 @@ public sealed class MatchBoosts : MonoBehaviour
         {
             _manager.ClientManager.UnregisterBroadcast<State>(OnState);
             _manager.ServerManager.OnRemoteConnectionState -= OnRemoteConnectionState;
+            _manager.ServerManager.OnServerConnectionState -= OnServerState;
         }
         if (_identityManager != null)
             _identityManager.ServerIdentityRegistered -= OnServerIdentityRegistered;

@@ -15,6 +15,9 @@ public class Health : NetworkBehaviour
     }
 
     [Min(1)] public int maxHp = 100;
+    [Min(0)] public int maxArmor = 100;
+    private readonly SyncVar<int> _armor = new();
+    public int CurrentArmor => _armor.Value;
     [Min(0)] public int killReward = 300;
     [Min(0f)] public float respawnDelay = 5f;
     private readonly SyncVar<int> _currentHp = new SyncVar<int>();
@@ -23,10 +26,14 @@ public class Health : NetworkBehaviour
     private readonly SyncVar<double> _respawnAt = new SyncVar<double>();
     private double _nextRespawnCheck;
     private uint _sequence;
+    internal uint ServerLifeVersion => _sequence;
     private uint _pendingSequence;
     private uint _localSequence;
     private bool _localPlacementPending;
     private Vector3 _respawnPosition;
+
+    // Local presentation hook for existing authoritative HP updates, not a new RPC.
+    public event Action<int, int, bool> HealthPresentationChanged;
 
     public int CurrentHealth => _currentHp.Value;
     public bool IsDead => _dead.Value || CurrentHealth <= 0;
@@ -49,6 +56,7 @@ public class Health : NetworkBehaviour
     {
         base.OnStartServer();
         _currentHp.Value = Mathf.Max(1, maxHp);
+        _armor.Value = 0;
         _dead.Value = false;
         _matchEnded.Value = false;
         _pendingSequence = 0;
@@ -76,11 +84,16 @@ public class Health : NetworkBehaviour
     // Not an RPC. The shooter connection comes from the validated server shot.
     public void TakeDamage(int damage, NetworkConnection shooter)
     {
-        if (!IsServerInitialized || !IsSpawned || damage <= 0 || IsDead || MatchEnded) return;
+        if (!IsServerInitialized || !IsSpawned || damage <= 0 || IsDead || MatchEnded ||
+            !RoundTimer.AllowsGameplay(this)) return;
         if (MatchBoosts.Instance != null && MatchBoosts.Instance.Invulnerable(Owner)) return;
+        int incoming = damage;
+        int armor = _armor.Value;
+        damage = CombatEffectRules.AbsorbArmor(ref armor, damage);
+        _armor.Value = armor;
         int previous = CurrentHealth;
         _currentHp.Value = Mathf.Max(0, previous - damage);
-        Debug.Log($"[Combat] Damage shooter={shooter?.ClientId} victim={OwnerId} damage={damage} HP={previous}->{CurrentHealth}.", this);
+        Debug.Log($"[Combat] Damage shooter={shooter?.ClientId} victim={OwnerId} damage={incoming} armor={CurrentArmor} HP={previous}->{CurrentHealth}.", this);
         if (previous > 0 && CurrentHealth == 0)
         {
             if (MatchBoosts.Instance != null) MatchBoosts.Instance.Clear(Owner);
@@ -100,6 +113,7 @@ public class Health : NetworkBehaviour
     {
         if (!IsServerInitialized || !IsSpawned || MatchEnded) return;
         _matchEnded.Value = true;
+        _armor.Value = 0;
         if (MatchBoosts.Instance != null) MatchBoosts.Instance.Clear(Owner);
         _pendingSequence = 0;
         _nextRespawnCheck = double.PositiveInfinity;
@@ -172,8 +186,11 @@ public class Health : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsServerInitialized || !IsSpawned || MatchEnded || !_dead.Value || _pendingSequence != 0 ||
-            !Owner.IsActive || !Owner.IsAuthenticated) return;
+        if (!IsServerInitialized || !IsSpawned || MatchEnded || !_dead.Value) return;
+        // A pending placement cannot carry a life into postgame. Living players
+        // keep their normal movement until the existing return-to-lobby lock.
+        if (!RoundTimer.AllowsGameplay(this)) { _pendingSequence = 0; return; }
+        if (_pendingSequence != 0 || !Owner.IsActive || !Owner.IsAuthenticated) return;
         double now = TimeManager.TicksToTime(TimeManager.Tick);
         if (now < _nextRespawnCheck) return;
         _nextRespawnCheck = now + 1d;
@@ -184,6 +201,7 @@ public class Health : NetworkBehaviour
         _sequence++;
         if (_sequence == 0) _sequence++;
         _pendingSequence = _sequence;
+        GetComponent<SpeedHackDetector>()?.AuthorizeServerRespawn(_pendingSequence);
         SetServerPosition(_respawnPosition);
         Debug.Log($"[Respawn] Server placing player {OwnerId} at {_respawnPosition}, token={_pendingSequence}.", this);
         PlaceForRespawn(Owner, _pendingSequence, _respawnPosition);
@@ -201,7 +219,8 @@ public class Health : NetworkBehaviour
     [TargetRpc]
     private void PlaceForRespawn(NetworkConnection target, uint token, Vector3 position)
     {
-        if (!IsOwner || MatchEnded || token == 0 || token <= _localSequence) return;
+        if (!IsOwner || MatchEnded || token == 0 || token <= _localSequence ||
+            RoundTimer.Instance?.currentState == RoundTimer.gameStates.POSTGAME) return;
         _localSequence = token;
         _localPlacementPending = true;
         PlayerCameraSetup controls = GetComponent<PlayerCameraSetup>();
@@ -215,11 +234,15 @@ public class Health : NetworkBehaviour
     {
         if (!IsServerInitialized || !IsSpawned || MatchEnded || sender == null || sender != Owner ||
             !sender.IsActive || !sender.IsAuthenticated || !_dead.Value ||
-            token == 0 || token != _pendingSequence) return;
+            token == 0 || token != _pendingSequence || !RoundTimer.AllowsGameplay(this)) return;
 
+        // ACK confirms this issued placement only. It cannot choose a destination or renew the
+        // observer's fixed grace deadline; clear the token before making the player alive again.
         SetServerPosition(_respawnPosition);
         _pendingSequence = 0;
+        GetComponent<SpeedHackDetector>()?.CompleteServerRespawn(token);
         _currentHp.Value = Mathf.Max(1, maxHp);
+        _armor.Value = 0;
         _dead.Value = false;
         _respawnAt.Value = 0d;
         Debug.Log($"[Respawn] Server accepted player {OwnerId} token={token}; HP={CurrentHealth}.", this);
@@ -234,7 +257,18 @@ public class Health : NetworkBehaviour
 
     private void OnHealthChanged(int previous, int next, bool asServer)
     {
+        HealthPresentationChanged?.Invoke(previous, next, asServer);
         if (!asServer)
             Debug.Log($"[Health] Client {LocalConnection.ClientId}: player owner={OwnerId} synchronized HP={previous}->{next}.", this);
     }
+
+    // Only existing server pickup/reward code calls this, never an RPC.
+    public bool AddServerArmor(int amount)
+    {
+        if (!IsServerInitialized || !IsSpawned || !CanAct || !Owner.IsActive || !Owner.IsAuthenticated ||
+            amount <= 0 || !RoundTimer.AllowsGameplay(this)) return false;
+        _armor.Value = CombatEffectRules.AddArmor(_armor.Value, amount, maxArmor);
+        return true;
+    }
 }
+

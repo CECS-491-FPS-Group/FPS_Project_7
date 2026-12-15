@@ -5,6 +5,7 @@ using UnityEngine;
 public static class LocalLobbySession
 {
     public static bool IsHosting { get; private set; }
+    public static bool IsInternet { get; private set; }
     public static bool HasConnected { get; private set; }
     public static bool IsIntentionalDisconnect { get; private set; }
     public static string LobbyCode { get; private set; } = string.Empty;
@@ -40,6 +41,7 @@ public static class LocalLobbySession
     public static void BeginJoining(LocalLobbyRecord room)
     {
         BeginNewPlayerSession();
+        IsInternet = false;
         IsHosting = false;
         HasConnected = false;
         IsIntentionalDisconnect = false;
@@ -69,6 +71,7 @@ public static class LocalLobbySession
         int maxPlayers,
         bool isListed)
     {
+        IsInternet = false;
         EnsurePlayerToken();
         IsHosting = false;
         HasConnected = true;
@@ -110,6 +113,7 @@ public static class LocalLobbySession
 
     private static void ApplyHostedRoom(LocalLobbyRecord room)
     {
+        IsInternet = false;
         IsHosting = true;
         HasConnected = false;
         IsIntentionalDisconnect = false;
@@ -122,6 +126,15 @@ public static class LocalLobbySession
         IsListed = room.isListed;
     }
 
+    public static void BeginInternet(string code, bool host)
+    {
+        Clear();
+        BeginNewPlayerSession();
+        IsInternet = true;
+        IsHosting = host;
+        LobbyCode = code;
+    }
+
     public static void ClearHostedRoom(string ownerToken)
     {
         if (!IsHosting || OwnerToken != ownerToken)
@@ -132,6 +145,7 @@ public static class LocalLobbySession
 
     public static void Clear()
     {
+        IsInternet = false;
         IsHosting = false;
         HasConnected = false;
         IsIntentionalDisconnect = false;
