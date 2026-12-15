@@ -3,6 +3,7 @@ using PlayFab;
 using PlayFab.ClientModels;
 using System.Collections;
 using TMPro;
+using System.Collections.Generic;
 
 public class PlayfabLoginManager : MonoBehaviour
 {
@@ -16,6 +17,7 @@ public class PlayfabLoginManager : MonoBehaviour
 
     internal event System.Action DisplayNameAvailable;
     private int _loginAttempt;
+    public int experience;
 
     private void Awake()
     {
@@ -26,6 +28,7 @@ public class PlayfabLoginManager : MonoBehaviour
         }
 
         Instance = this;
+        getPlayerExperience();
     }
 
     private void OnDestroy()
@@ -250,25 +253,53 @@ public class PlayfabLoginManager : MonoBehaviour
     }
 
     // Upload match results
-    public void UploadMatchResult(string matchScoreboardJson)
+    public void UploadMatchResult(int expToAdd)
     {
-        var request = new ExecuteCloudScriptRequest
-        {
-            FunctionName = "updatePlayerMatchHistory",
-            FunctionParameter = new
-            {
-                inputValue = matchScoreboardJson
-            }
-        };
+        // var request = new ExecuteCloudScriptRequest
+        // {
+        //     FunctionName = "updatePlayerMatchHistory",
+        //     FunctionParameter = new
+        //     {
+        //         inputValue = matchScoreboardJson
+        //     }
+        // };
 
-        PlayFabClientAPI.ExecuteCloudScript(
-            request,
-            UploadMatchResultSuccess,
-            OnError
-        );
+        // PlayFabClientAPI.ExecuteCloudScript(
+        //     request,
+        //     UploadMatchResultSuccess,
+        //     OnError
+        // );
+        getPlayerExperience();
+        int previousExperienceValue = experience;
+        var properties = new UpdateProperty
+        {
+            Name = "experience",
+            Value = (previousExperienceValue + expToAdd).ToString()
+        };
+        var request = new UpdatePlayerCustomPropertiesRequest
+        {
+            Properties = new List<UpdateProperty>{properties}
+        };
+        PlayFabClientAPI.UpdatePlayerCustomProperties(request, UploadMatchResultSuccess, OnError);
+        
     }
 
-    void UploadMatchResultSuccess(ExecuteCloudScriptResult result)
+    public void getPlayerExperience()
+    {
+        var propertyRequest = new GetPlayerCustomPropertyRequest
+        {
+            PropertyName = "experience"
+        };
+        PlayFabClientAPI.GetPlayerCustomProperty(propertyRequest, (GetPlayerCustomPropertyResult result) =>
+        {
+            experience = (int)result.Property.Value;
+        },
+        // if the player doesn't have the experience property yet, set it to 0
+        // not a great way to handle this ngl
+        (PlayFabError error) => {experience = 0;});
+    }
+
+    void UploadMatchResultSuccess(UpdatePlayerCustomPropertiesResult result)
     {
         Debug.Log("PlayFab match result request completed.");
     }
