@@ -39,6 +39,8 @@ public class PlayfabLoginManager : MonoBehaviour
     {
         Debug.Log("Error when logging in!");
         Debug.Log(error.GenerateErrorReport());
+        showToast("Error when attempting request!");
+        showToast(error.GenerateErrorReport());
     }
 
     // these 3 functions handle creating a new account with an email and password
@@ -84,7 +86,8 @@ public class PlayfabLoginManager : MonoBehaviour
     {
         login = result;
         loggedIn = true;
-        manager.OnSuccessfulLogin(login.InfoResultPayload.PlayerProfile.DisplayName);
+        username = login.InfoResultPayload.PlayerProfile.DisplayName;
+        manager.OnSuccessfulLogin(username);
     }
 
     void OnLoginError(PlayFabError error)
@@ -98,6 +101,21 @@ public class PlayfabLoginManager : MonoBehaviour
     void Start()
     {
         // LoginCustomId();
+    }
+
+    public void ChangeDisplayName(string newDisplayName)
+    {
+        var request = new UpdateUserTitleDisplayNameRequest
+        {
+            DisplayName = newDisplayName
+        };
+        PlayFabClientAPI.UpdateUserTitleDisplayName(request, OnDisplayNameChangeSuccess, OnError);
+    }
+
+    void OnDisplayNameChangeSuccess(UpdateUserTitleDisplayNameResult result)
+    {
+        showToast("Successfully changed display name!");
+        username = result.DisplayName;
     }
 
     public void UploadMatchResult(string matchScoreboardJson)
