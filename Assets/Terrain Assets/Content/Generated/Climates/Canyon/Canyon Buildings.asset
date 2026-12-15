@@ -31,3 +31,17 @@ MonoBehaviour:
   roofMaterial: {fileID: 2100000, guid: c8d36aebe24abea45b8723bb12e94c1b, type: 2}
   rubbleMaterial: {fileID: 2100000, guid: c8d36aebe24abea45b8723bb12e94c1b, type: 2}
   textureScale: 2.5
+  wingChance: 0.5
+  balconyChance: 0.3
+  chimneyChance: 0
+  roofAccessChance: 0.8
+  shutterChance: 0.15
+  masonryTrim: 1
+  furnishing: 0.9
+  commercialShare: 0.1
+  interiorWallMaterial: {fileID: 2100000, guid: 5a1c0e7b2d4f4a6c9e8b1d3f5a7c9e01, type: 2}
+  trimMaterial: {fileID: 2100000, guid: 5a1c0e7b2d4f4a6c9e8b1d3f5a7c9e02, type: 2}
+  furnitureMaterial: {fileID: 2100000, guid: 5a1c0e7b2d4f4a6c9e8b1d3f5a7c9e03, type: 2}
+  metalMaterial: {fileID: 2100000, guid: 5a1c0e7b2d4f4a6c9e8b1d3f5a7c9e04, type: 2}
+  glassMaterial: {fileID: 2100000, guid: 5a1c0e7b2d4f4a6c9e8b1d3f5a7c9e05, type: 2}
+  detailTextureScale: 1.5

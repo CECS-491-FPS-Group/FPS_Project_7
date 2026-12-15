@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using FishNet.Connection;
 using FishNet.Managing;
+using FishNet.Transporting;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -21,9 +23,10 @@ internal static class CapstoneServerChecks
         assertions = 0; var scene = SceneManager.CreateScene("RoundImplementation");
         var owned = new List<GameObject>(); var world = new GameObject("Server collection/configuration fixture");
         SceneManager.MoveGameObjectToScene(world, scene);
-        var timer = world.AddComponent<RoundTimer>(); timer.enabled = false; timer.timerIsRunning = true; timer.currentState = RoundTimer.gameStates.GAME;
+        var timer = world.AddComponent<RoundTimer>(); timer.enabled = false;
         Call(timer, "Start"); // Exercise the active round's installer, rather than manually assembling its helpers.
-        timer.timerIsRunning = true; timer.currentState = RoundTimer.gameStates.GAME;
+        var currency = world.AddComponent<TrackPlayerCurrency>(); currency.enabled = false;
+        Call(currency, "Start");
         var boosts = world.GetComponent<MatchBoosts>(); boosts.enabled = false; Set(boosts, "_manager", manager);
         var scores = world.GetComponent<MatchScoreboard>(); scores.enabled = false; Set(scores, "_manager", manager); Set(scores, "_listening", true);
         NetworkConnection Owner(int id)
@@ -36,8 +39,9 @@ internal static class CapstoneServerChecks
             SceneManager.MoveGameObjectToScene(go, scene); manager.ServerManager.Spawn(go, c, scene); owned.Add(go); return go;
         }
         var owner = Owner(6010); var other = Owner(6011);
+        Call(currency, "Subscribe", owner); Call(currency, "Subscribe", other);
         var player = Spawn(owner, new Vector3(22000, 300, 22000)); var victim = Spawn(other, player.transform.position + Vector3.forward * 8);
-        Call(scores, "Register", owner); Call(scores, "Register", other);
+        Call(scores, "Register", owner); Call(scores, "Register", other); Call(scores, "Publish");
         var shooter = player.GetComponentInChildren<HitscanShooter>(true); var health = player.GetComponent<Health>(); var target = victim.GetComponent<Health>();
         var posture = player.GetComponent<PlayerCameraSetup>();
         var wall = new GameObject("Cover regression", typeof(BoxCollider)); SceneManager.MoveGameObjectToScene(wall, scene);
@@ -48,10 +52,33 @@ internal static class CapstoneServerChecks
             Check(player.GetComponent<OccludedAimObserver>() != null && player.GetComponent<ApprovedMovementBoost>() != null &&
                 player.GetComponent<PlayerPosture>() != null && player.GetComponent<LocalPlayerControls>() != null, "actual spawned variant installs live aim/effects/stance/owner-control paths");
             Check(boosts != null && scores != null, "actual RoundTimer.Start installs authoritative pickups and scores");
+            uint now = manager.TimeManager.Tick, rate = manager.TimeManager.TickRate;
+            var balances = (Dictionary<NetworkConnection, int>)Read(currency, "_balances");
+            Call(timer, "Update");
+            Check(timer.currentState == RoundTimer.gameStates.PREGAME && (uint)Read(timer, "_deadlineTick") == now + 15 * rate,
+                "server starts with fifteen seconds of pregame");
+            string initial = scores.toJson();
+            Sync(target, "_armor", 40);
             Vector3 eye = posture.ServerShotOrigin, body = posture.ServerBodyOrigin;
+            victim.transform.position = eye + Vector3.forward * 8 - Vector3.up * victim.GetComponent<CharacterController>().center.y;
+            Physics.SyncTransforms();
+            bool Hit() => (bool)Call(shooter, "FireServerRay", Vector3.forward, eye, 20);
+            Check(!Hit(), "pregame player contact produces no damage feedback");
+            target.TakeDamage(1000, owner); scores.RecordDeath(other, owner);
+            currency.AddCurrencyToRegisteredPlayers(50); boosts.RewardServerStreak(owner, 5);
+            Check(target.CanAct && target.CurrentHealth == 100 && target.CurrentArmor == 40 && !target.AddServerArmor(1),
+                "pregame preserves movement, armor and health");
+            Check(scores.toJson() == initial && !currency.AddCurrency(owner, 300) && balances[owner] == 0 &&
+                balances[other] == 0 && boosts.ServerKind(owner) == MatchBoosts.Kind.None, "pregame denies scores, streaks and all income");
+            Set(timer, "_deadlineTick", now); Call(timer, "AdvancePhases");
+            Check(timer.currentState == RoundTimer.gameStates.GAME && (uint)Read(timer, "_deadlineTick") == now + 300 * rate && boosts.ServerMatchActive,
+                "first active tick starts the default five minutes");
+            Check(Hit() && target.CurrentArmor == 20 && target.CurrentHealth == 100, "same contact on first GAME tick confirms armor damage");
+            Sync(target, "_armor", 0);
+            Set(timer, "_nextIncomeTick", now); Call(timer, "Update"); Call(timer, "Update");
+            Check(balances[owner] == 50 && balances[other] == 50, "one active income payment per interval");
             Debug.Log($"[Capstone ORIGIN] resolved standing offset={eye - player.transform.position} body={body - player.transform.position}; " +
                 $"source=active Player prefab and inherited camera; no muzzle/client origin.");
-            victim.transform.position = eye + Vector3.forward * 8 - Vector3.up * victim.GetComponent<CharacterController>().center.y;
             Sync(target, "_currentHp", 20); // Any leaked valid ray would kill and award a streak.
             wall.GetComponent<BoxCollider>().size = new Vector3(3, .02f, 3);
             wall.transform.position = Vector3.Lerp(body, eye, .5f); Physics.SyncTransforms();
@@ -107,10 +134,12 @@ internal static class CapstoneServerChecks
             Call(shooter, "ProcessServerShot", Vector3.forward, owner);
             var score = ((Dictionary<NetworkConnection, MatchScoreboard.Row>)Read(scores, "_scores"))[owner];
             Check(target.IsDead && score.Kills == 1 && score.Streak == 1, "legal clear shot kills/rewards once through actual Health/score path");
+            Check(balances[owner] == 50 + target.killReward && balances[other] == 50, "active kill awards only the killer");
             target.TakeDamage(40, owner);
             Check(((Dictionary<NetworkConnection, MatchScoreboard.Row>)Read(scores, "_scores"))[owner].Kills == 1, "repeated dead-target damage cannot duplicate kill/streak");
             Sync(target, "_dead", false); Sync(target, "_currentHp", 100); Sync(target, "_armor", 0);
             CollectionCases(boosts, timer, player, victim, owner, other, wall);
+            ExpiryCases(timer, boosts, scores, currency, health, target, owner, other, now);
             Debug.Log($"[Capstone SERVER] PASS assertions={assertions}; real server shot/collection/state, simulated owners; no transport/live acceptance claim.");
         }
         finally
@@ -118,6 +147,53 @@ internal static class CapstoneServerChecks
             foreach (var go in owned) if (go != null && go.GetComponent<Health>().IsSpawned) manager.ServerManager.Despawn(go);
             UnityEngine.Object.Destroy(world); UnityEngine.Object.Destroy(wall); SceneManager.UnloadSceneAsync(scene);
         }
+    }
+    private static void ExpiryCases(RoundTimer timer, MatchBoosts boosts, MatchScoreboard scores, TrackPlayerCurrency currency,
+        Health survivor, Health target, NetworkConnection owner, NetworkConnection other, uint now)
+    {
+        var balances = (Dictionary<NetworkConnection, int>)Read(currency, "_balances");
+        var rows = (Dictionary<NetworkConnection, MatchScoreboard.Row>)Read(scores, "_scores");
+        var ack = typeof(Health).GetMethods(Flags).Single(m => m.Name.StartsWith("RpcLogic___AcknowledgeRespawn_"));
+        void Acknowledge() => ack.Invoke(target, new object[] { 77u, other });
+        // Exercise the generated server receiver with the same issued token on both sides of expiry.
+        Set(target, "_respawnPosition", target.transform.position);
+        for (int streak = 1; streak < 5; streak++)
+        {
+            target.TakeDamage(1000, owner);
+            Set(target, "_pendingSequence", 77u);
+            Acknowledge();
+            Check(target.CanAct && target.CurrentHealth == target.maxHp && rows[owner].Streak == streak,
+                "active placement acknowledgement completes and preserves the killer's streak");
+        }
+        Set(timer, "_deadlineTick", now + 1);
+        target.TakeDamage(1000, owner); Set(target, "_pendingSequence", 77u);
+        Check(target.IsDead && rows[owner].Streak == 5 && survivor.CurrentArmor == 100 &&
+            boosts.ServerKind(owner) != MatchBoosts.Kind.None, "last active tick grants a legitimate fifth-kill reward");
+        boosts.Clear(owner);
+        int balance = balances[owner], otherBalance = balances[other];
+        string final = scores.toJson();
+        Set(timer, "_deadlineTick", now); Set(timer, "_nextIncomeTick", now);
+        void Denied(string phase)
+        {
+            survivor.TakeDamage(1000, other); scores.RecordDeath(owner, other);
+            boosts.RewardServerStreak(owner, 5); currency.AddCurrencyToRegisteredPlayers(50);
+            Check(survivor.CanAct && survivor.CurrentHealth == 100 && survivor.CurrentArmor == 100 && !survivor.AddServerArmor(1),
+                phase + " cannot change HP, armor or movement");
+            Check(!boosts.ServerMatchActive && boosts.ServerKind(owner) == MatchBoosts.Kind.None &&
+                !currency.AddCurrency(other, 300) && balances[owner] == balance && balances[other] == otherBalance &&
+                scores.toJson() == final, phase + " freezes scores, streaks, grants, income and rewards");
+        }
+        Denied("exact end tick before Update");
+        Acknowledge();
+        Check(target.IsDead && target.CurrentHealth == 0, "acknowledgement on expiry tick cannot resurrect");
+        Call(scores, "OnConnectionState", other, new RemoteConnectionStateArgs(RemoteConnectionState.Stopped, other.ClientId, 0));
+        Check(!rows.ContainsKey(other) && final == scores.toJson(), "pre-Update disconnect retires the live entry without changing final results");
+        Call(timer, "Update"); Call(target, "Update");
+        Check(timer.currentState == RoundTimer.gameStates.POSTGAME && (uint)Read(timer, "_deadlineTick") == now + 15u * survivor.TimeManager.TickRate &&
+            (uint)Read(target, "_pendingSequence") == 0 && target.IsDead, "postgame cancels pending placement for the last fifteen seconds");
+        Call(scores, "OnAuthentication", other, true);
+        Check(!rows.ContainsKey(other) && scores.toJson() == final, "late arrival cannot replace final results");
+        Denied("postgame");
     }
     private static void CollectionCases(MatchBoosts boosts, RoundTimer timer, GameObject a, GameObject b, NetworkConnection first, NetworkConnection second, GameObject wall)
     {

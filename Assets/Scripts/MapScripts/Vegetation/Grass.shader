@@ -39,6 +39,9 @@ Shader "Custom/Grass"
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
 
+        // Average colour of the ground the grass grows from (rgb) and how strongly blades take it (a). Set by TerrainSurfaceSet.
+        float4 _GrassGround;
+
         float GrassHash(float2 p)
         {
             p = frac(p * float2(233.34, 851.73));
@@ -89,6 +92,7 @@ Shader "Custom/Grass"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -124,7 +128,9 @@ Shader "Custom/Grass"
                 float patch = GrassNoise(rootWS.xz / max(_GrassParams.z, 0.1));
                 float dry = smoothstep(0.5, 0.82, patch) * _GrassParams.w;
 
-                float3 colour = lerp(_BaseColour.rgb, _TipColour.rgb, saturate(IN.uv.y * 1.15));
+                float3 rootColour = lerp(_BaseColour.rgb, _GrassGround.rgb * 0.8, _GrassGround.a);
+                float3 tipColour = lerp(_TipColour.rgb, lerp(_GrassGround.rgb * 1.35, _TipColour.rgb, 0.3), _GrassGround.a);
+                float3 colour = lerp(rootColour, tipColour, saturate(IN.uv.y * 1.15));
                 colour = lerp(colour, _DryColour.rgb * lerp(0.75, 1.05, IN.uv.y), dry);
                 colour *= 0.82 + 0.36 * variation;
 
@@ -153,6 +159,9 @@ Shader "Custom/Grass"
                 float wrap = saturate(dot(normalWS, mainLight.direction) * 0.6 + 0.4);
                 float back = saturate(dot(-viewWS, mainLight.direction)) * _Translucency * IN.uv.y;
                 float shadow = mainLight.shadowAttenuation * mainLight.distanceAttenuation;
+            #if defined(_LIGHT_COOKIES)
+                mainLight.color *= SampleMainLightCookie(IN.positionWS);
+            #endif
                 float occlusion = lerp(0.72, 1.0, saturate(IN.uv.y * 1.3));
 
                 float3 direct = mainLight.color * (wrap + back) * shadow;

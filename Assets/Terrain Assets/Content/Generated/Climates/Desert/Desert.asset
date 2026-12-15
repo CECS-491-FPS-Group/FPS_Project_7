@@ -133,6 +133,8 @@ MonoBehaviour:
     sunElevation: 49.833984
     sunAzimuth: 306.12305
     shadowStrength: 0.9
+    cloudShadows: 0.2
+    cloudCover: 0.3
     skyCubemap: {fileID: 8900000, guid: 5f49a696297ffed42acb8e12aa94cd2b, type: 3}
     skyRotation: 0
     skyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}

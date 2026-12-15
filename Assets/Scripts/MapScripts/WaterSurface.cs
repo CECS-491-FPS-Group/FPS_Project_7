@@ -48,6 +48,11 @@ public class WaterSurface : MonoBehaviour, IWorldCompanion
         }
     }
 
+    void OnDestroy()
+    {
+        Clear();
+    }
+
     void Start()
     {
         if (terrainGenerator != null && terrainGenerator.Layout != null)

@@ -1,5 +1,19 @@
 # Anti-cheat continuation handoff
 
+For December's PlayFab login, LAN capacity and mixed-platform tests see the
+[multiplayer handoff](MultiplayerHandoff.md). [Disconnect recovery](DisconnectRecovery.md#current-messages)
+lists the neutral fallback, the two explicit enforcement reasons and the
+separate map synchronization notice. The [map agreement check](MultiplayerHandoff.md#production-maps)
+controls placement independently of static integrity and movement policy.
+Enforcement and both ReportOnly defaults are unchanged. The Windows build identities below
+belong to their original test runs.
+
+The December [round policy](MultiplayerHandoff.md#round-authority) supersedes
+the earlier warmup and reward notes below. Server-side damage, scoring, grants,
+income and respawn completion now require GAME before its exclusive end tick.
+Movement observation remains active for living players in the outer phases.
+The last competitive streak is retained in the final result until scene teardown.
+
 ## Current team closeout — 2026-11-23
 
 Resumed **integration/anti-cheat-merged-test /b2b7343**, clean tree, no later/unrelated
@@ -708,8 +722,8 @@ for the method/file-referenced trust audit, classifications, limitations and ran
 ### Baseline repair and implemented batch
 
 - Repaired the exact static/fallback expectations in Tests/DisconnectNoticeChecks.cs
-  to preserve the user's intended `You CHEATER!` wording. All 18 reason-selection,
-  fallback, dismissal/reconnect and lifecycle checks now pass. No UI message changed.
+  for the November wording. All 18 reason-selection, fallback, dismissal/reconnect
+  and lifecycle checks passed at that checkpoint. December's copy supersedes it.
 - Added a small pure ServerGameplayValidation helper: elapsed token budgets and
   finite positive pickup-distance eligibility. A new script `.meta` is included.
 - Shot/reload/switch requests now share a per-connection budget owned by the existing
@@ -851,11 +865,10 @@ regressions, broader latency/burst/stress tests, or macOS.
 | Static disconnect message | `Assets/Scripts/DisconnectNoticeState.cs:10` |
 | Dynamic disconnect message | `Assets/Scripts/DisconnectNoticeState.cs:11` |
 | Missing/unknown-reason fallback | `Assets/Scripts/DisconnectNoticeState.cs:12` |
-| Visible Dismiss button label | `Assets/Scripts/ClientDisconnectRecovery.cs:146` |
+| Visible Dismiss button label | `ClientDisconnectRecovery.ShowNotice` |
 
-The user's playful static/fallback additions (`You CHEATER!`) are preserved. The
-fallback also covers ordinary connection loss; it does not establish cheating.
-`ClientDisconnectRecovery.cs:136` names the button object; line 146 edits visible text.
+The fallback covers ordinary connection loss and missing or unknown reasons.
+Only an explicit server reason selects a file or movement explanation.
 Client message edits require rebuilding clients to appear in their UI; they also
 change Assembly-CSharp.dll, so generate a new clean-build manifest for that rebuild.
 

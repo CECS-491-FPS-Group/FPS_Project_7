@@ -55,6 +55,11 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
         }
     }
 
+    void OnDestroy()
+    {
+        Clear();
+    }
+
     public void Build()
     {
         Clear();
@@ -197,8 +202,9 @@ public class StructureSpawner : MonoBehaviour, IWorldCompanion
             ? new Vector2(plot.HalfExtents.x, plot.HalfExtents.y) * 2f * fill
             : new Vector2(plot.HalfExtents.y, plot.HalfExtents.x) * 2f * fill;
 
+        DeterministicRandom buildingRng = new DeterministicRandom(rng.NextUInt());
         GameObject building = ProceduralBuilding.Build(container, new Vector3(plot.Centre.x, plot.Height, plot.Centre.y),
-            baseYaw + 90f * quarter, size, settings.buildingStyle, ref rng, layer, renders, builtMeshes);
+            baseYaw + 90f * quarter, size, settings.buildingStyle, ref buildingRng, layer, renders, builtMeshes);
         building.isStatic = true;
     }
 

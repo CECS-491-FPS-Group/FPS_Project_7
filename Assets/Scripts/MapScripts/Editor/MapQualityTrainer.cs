@@ -6,7 +6,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>Trains the map-quality model from the rating dataset and writes a report. Pipeline (see Docs/MapQualityResearch.md):
+/// <summary>Trains the map-quality model from the rating dataset and writes a report. Pipeline:
 /// rater z-scoring, random-forest regressor on debiased scores, random-forest classifier on the good/bad flag, a parameters-only forest
 /// for pre-screening, grouped 5-fold cross-validation with a simulated best-of-8 pick, learned parameter ranges, per-climate switch-over.</summary>
 public static class MapQualityTrainer

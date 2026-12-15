@@ -76,7 +76,8 @@ public class Health : NetworkBehaviour
     // Not an RPC. The shooter connection comes from the validated server shot.
     public void TakeDamage(int damage, NetworkConnection shooter)
     {
-        if (!IsServerInitialized || !IsSpawned || damage <= 0 || IsDead || MatchEnded) return;
+        if (!IsServerInitialized || !IsSpawned || damage <= 0 || IsDead || MatchEnded ||
+            !RoundTimer.AllowsGameplay(this)) return;
         if (MatchBoosts.Instance != null && MatchBoosts.Instance.Invulnerable(Owner)) return;
         int incoming = damage;
         int armor = _armor.Value;
@@ -113,8 +114,11 @@ public class Health : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsServerInitialized || !IsSpawned || MatchEnded || !_dead.Value || _pendingSequence != 0 ||
-            !Owner.IsActive || !Owner.IsAuthenticated) return;
+        if (!IsServerInitialized || !IsSpawned || MatchEnded || !_dead.Value) return;
+        // A pending placement cannot carry a life into postgame. Living players
+        // keep their normal movement until the existing return-to-lobby lock.
+        if (!RoundTimer.AllowsGameplay(this)) { _pendingSequence = 0; return; }
+        if (_pendingSequence != 0 || !Owner.IsActive || !Owner.IsAuthenticated) return;
         double now = TimeManager.TicksToTime(TimeManager.Tick);
         if (now < _nextRespawnCheck) return;
         _nextRespawnCheck = now + 1d;
@@ -143,7 +147,8 @@ public class Health : NetworkBehaviour
     [TargetRpc]
     private void PlaceForRespawn(NetworkConnection target, uint token, Vector3 position)
     {
-        if (!IsOwner || MatchEnded || token == 0 || token <= _localSequence) return;
+        if (!IsOwner || MatchEnded || token == 0 || token <= _localSequence ||
+            RoundTimer.Instance?.currentState == RoundTimer.gameStates.POSTGAME) return;
         _localSequence = token;
         _localPlacementPending = true;
         PlayerCameraSetup controls = GetComponent<PlayerCameraSetup>();
@@ -157,7 +162,7 @@ public class Health : NetworkBehaviour
     {
         if (!IsServerInitialized || !IsSpawned || MatchEnded || sender == null || sender != Owner ||
             !sender.IsActive || !sender.IsAuthenticated || !_dead.Value ||
-            token == 0 || token != _pendingSequence) return;
+            token == 0 || token != _pendingSequence || !RoundTimer.AllowsGameplay(this)) return;
 
         // ACK confirms this issued placement only. It cannot choose a destination or renew the
         // observer's fixed grace deadline; clear the token before making the player alive again.
@@ -188,7 +193,8 @@ public class Health : NetworkBehaviour
     // Only existing server pickup/reward code calls this, never an RPC.
     public bool AddServerArmor(int amount)
     {
-        if (!IsServerInitialized || !IsSpawned || !CanAct || !Owner.IsActive || !Owner.IsAuthenticated || amount <= 0) return false;
+        if (!IsServerInitialized || !IsSpawned || !CanAct || !Owner.IsActive || !Owner.IsAuthenticated ||
+            amount <= 0 || !RoundTimer.AllowsGameplay(this)) return false;
         _armor.Value = CombatEffectRules.AddArmor(_armor.Value, amount, maxArmor);
         return true;
     }

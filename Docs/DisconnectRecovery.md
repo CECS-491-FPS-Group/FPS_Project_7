@@ -1,5 +1,15 @@
 # Disconnect reason and local menu recovery
 
+## December 2026 update
+
+Ordinary connection loss now has a neutral message. Only an authenticated
+server notice can select the file verification, movement or map explanation. An
+intentional leave stays quiet. A failed LAN join before authentication stays
+in the join menu and can be retried. See the [multiplayer handoff](MultiplayerHandoff.md)
+for the PlayFab login shown after an established session ends.
+
+## Earlier test history
+
 2026-11-21: user reports latest AC07 batch passed in aggregate, including its required
 F7 disconnect/MainMenu/manual-rejoin regression. This supersedes the previously skipped
 AC06/AC07 pending status below. No per-step logs/timings supplied, none invented. New
@@ -73,10 +83,10 @@ Installed FishNet source:
   FishNet's current queue before disposing its manager, rather than abandoning a
   disabled-activation operation. Remaining queued client loads skip once disconnected.
 
-`FileAntiCheat` now sends a reliable, targeted one-byte Notice before the existing
+`FileAntiCheat` and `GameplayPlayerSpawner` use a reliable, targeted one-byte Notice before
 Disconnect(false). No server handler accepts this notice from clients. Only codes
-1=integrity and 2=movement are recognized; arbitrary text is never received. The
-installed bounded graceful-close interval is reused; no extra timer/ACK is added.
+1 (integrity), 2 (movement) and 3 (map sync) are recognized. No free text is
+accepted. The existing bounded graceful-close interval handles delivery.
 Existing gameplay RPCs check sender IsActive, so a disconnecting sender cannot fire,
 reload, switch weapons, acknowledge respawn, ready or report ping. Terrain/boost/
 snapshot requests also validate active connections. No detector or threshold changes.
@@ -91,19 +101,27 @@ initialize without an old persistent manager destroying it. The runner binds to 
 fresh manager once. No server/global scene-change API is used for unexpected loss.
 No host manager is torn down by unexpected local-client loss while its server runs.
 
-The notice is a small runtime uGUI panel using TMP and MainMenu's existing InputSystem
-EventSystem, with a Dismiss button and keyboard selection. No manual UI/scene/prefab
-wiring. Current messages (including user-edited copy):
+## Current messages
 
-- Static: "Disconnected: game file integrity check failed. Restore the original game files and try again. You CHEATER!"
-- Dynamic: "Disconnected: movement exceeded the server's allowed limits."
-- No/unknown reason: "Connection to the server was lost. You CHEATER!"
+The runtime uGUI panel uses TMP and MainMenu's existing InputSystem EventSystem.
+The **Dismiss** button supports keyboard selection.
 
-Edit static/dynamic/fallback text in `Assets/Scripts/DisconnectNoticeState.cs` at
-lines **10 / 11 / 12**, respectively. Edit the visible **Dismiss** label in
-`Assets/Scripts/ClientDisconnectRecovery.cs:146` (line 136 is only the object name).
-The fallback can also appear for ordinary transport loss; its text is not evidence
-of cheating. Text changes require a new client build and matching clean manifest.
+| Server notice | Player sees |
+| --- | --- |
+| 1 · File integrity | Disconnected because game file verification failed. Please restore the original game files and try again. |
+| 2 · Movement | Disconnected because your movement exceeded the server's allowed limits. |
+| 3 · Map sync | Could not synchronize the match map. Check that everyone is using the same build and try again. |
+| Missing or unknown | Connection to the server was lost. |
+
+The host sends code 3 if a remote map fingerprint differs or readiness is
+still missing 90 seconds after gameplay scene presence. No player is spawned.
+The remote returns to login while compatible players remain in the match.
+If the host's own map fails, the group returns to the lobby. Neither case
+changes an anti-cheat threshold or identifies cheating.
+
+Edit the text in `Assets/Scripts/DisconnectNoticeState.cs` and the panel in
+`Assets/Scripts/ClientDisconnectRecovery.cs`. Rebuild clients and prepare a
+matching clean manifest after changing these scripts.
 
 Reason state survives local scene changes, then clears on dismissal or a new connection
 attempt (including failed attempts). Repeated stops cannot start duplicate loads;

@@ -26,6 +26,12 @@ public class AtmosphereSettings
     [Range(0f, 360f)]
     public float sunAzimuth = 135f;
     public float shadowStrength = 0.9f;
+    [Tooltip("Strength of the cloud shadows that drift across the map. 0 for overcast skies.")]
+    [Range(0f, 1f)]
+    public float cloudShadows = 0.35f;
+    [Tooltip("Share of the sky covered by cloud.")]
+    [Range(0.1f, 0.9f)]
+    public float cloudCover = 0.45f;
 
     [Header("Sky")]
     [Tooltip("HDRI sky imported as a cubemap. When set it replaces the procedural sky and also drives reflections. Leave empty for the procedural sky.")]

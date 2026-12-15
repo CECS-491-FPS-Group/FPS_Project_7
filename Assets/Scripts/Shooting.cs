@@ -30,6 +30,7 @@ public class HitscanShooter : NetworkBehaviour
         new WeaponProfile { label = "Shotgun", damage = 10, magazine = 8, pellets = 8, rate = 1, spread = 4, zoom = 1.3f }
     };
     private readonly SyncVar<int> _selectedWeapon = new();
+    public int SelectedWeaponIndex => _selectedWeapon.Value;
     private int[] _magazines;
     private float _bloom;
     private double _lastBloomTime;
@@ -164,6 +165,13 @@ public class HitscanShooter : NetworkBehaviour
         if (_camera != null) _camera.fieldOfView = _normalFov;
     }
 
+    public void SelectWeapon(int index)
+    {
+        if (IsClientInitialized && IsOwner)
+            RequestWeapon(index);
+    }
+
+    public bool WeaponWheelOpen;
     [ServerRpc(RequireOwnership = true)]
     private void RequestWeapon(int index, NetworkConnection sender = null)
         => ProcessServerWeapon(index, sender);
@@ -259,6 +267,7 @@ public class HitscanShooter : NetworkBehaviour
 
     private void LateUpdate()
     {
+        if (WeaponWheelOpen) return;
         if (!IsClientInitialized || !IsOwner || _camera == null || !_camera.isActiveAndEnabled) return;
         if (_health == null || !_health.CanAct || Profile == null || (_controls != null && _controls.MenuOpen))
         {

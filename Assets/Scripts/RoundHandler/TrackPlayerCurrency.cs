@@ -1,11 +1,13 @@
-using System;
-using System.Collections.Generic;
 using FishNet;
 using FishNet.Broadcast;
 using FishNet.Connection;
 using FishNet.Managing;
 using FishNet.Object;
 using FishNet.Transporting;
+using NUnit.Framework;
+using PlayFab.ClientModels;
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class TrackPlayerCurrency : MonoBehaviour
@@ -116,7 +118,7 @@ public class TrackPlayerCurrency : MonoBehaviour
     // Server-side API only: deliberately not exposed through an RPC or broadcast request.
     public bool AddCurrency(NetworkConnection connection, int amount)
     {
-        if (_networkManager == null || !_networkManager.IsServerStarted ||
+        if (_networkManager == null || !RoundTimer.AllowsGameplay(this) ||
             connection == null || !connection.IsActive || !connection.IsAuthenticated ||
             !_balances.TryGetValue(connection, out int oldBalance) ||
             amount <= 0 || oldBalance > int.MaxValue - amount) return false;
@@ -131,7 +133,7 @@ public class TrackPlayerCurrency : MonoBehaviour
     // Server-side only; membership is sampled when the payout occurs.
     public void AddCurrencyToRegisteredPlayers(int amount)
     {
-        if (_networkManager == null || !_networkManager.IsServerStarted) return;
+        if (_networkManager == null || !RoundTimer.AllowsGameplay(this)) return;
 
         // AddCurrency updates dictionary values, so iterate a snapshot of its keys.
         var connections = new List<NetworkConnection>(_balances.Keys);
@@ -200,5 +202,30 @@ public class TrackPlayerCurrency : MonoBehaviour
         }
         ClearServerState();
         if (instance == this) instance = null;
+    }
+
+    /// <summary>
+    /// Checks whether the player has enough currency.
+    /// Returns false if the player cannot afford the item.
+    /// Deducts currency when the purchase succeeds.
+    /// Updates the player's displayed balance through your existing SendBalance() method.
+    /// -Thanh
+    /// </summary>
+    public bool TrySpendCurrency(NetworkConnection connection, int amount)
+    {
+        if (_networkManager == null || !_networkManager.IsServerStarted ||
+            connection == null || !connection.IsActive ||
+            !connection.IsAuthenticated ||
+            amount <= 0 ||
+            !_balances.TryGetValue(connection, out int balance) ||
+            balance < amount)
+            return false;
+
+        _balances[connection] = balance - amount;
+        SendBalance(connection);
+
+        Debug.Log($"[Currency] Player {connection.ClientId} spent {amount}. Remaining: {_balances[connection]}");
+
+        return true;
     }
 }

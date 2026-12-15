@@ -71,6 +71,7 @@ namespace StarterAssets
 		private CharacterController _controller;
 		private StarterAssetsInputs _input;
 		private GameObject _mainCamera;
+		public bool WeaponWheelOpen;
 
 		private const float _threshold = 0.01f;
 
@@ -128,7 +129,13 @@ namespace StarterAssets
 
 		private void LateUpdate()
 		{
-			CameraRotation();
+    		if (WeaponWheelOpen)
+    		{
+       			_input.look = Vector2.zero;
+        		return;
+    		}
+
+    		CameraRotation();
 		}
 
 		private void GroundedCheck()

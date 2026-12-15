@@ -7,8 +7,11 @@ using UnityEngine;
 
 public class RoundTimer : MonoBehaviour
 {
+    internal const int MinMinutes = 3, DefaultMinutes = 5, MaxMinutes = 12;
+    internal static RoundTimer Instance { get; private set; }
+
     [Min(0)] public int preGameLength = 15;
-    [Min(0)] public int gameLength = 30;
+    [Min(0)] public int gameLength = DefaultMinutes * 60;
     [Min(0)] public int postGameLength = 15;
 
     [Header("Passive Income")]
@@ -25,18 +28,37 @@ public class RoundTimer : MonoBehaviour
     public struct RoundSnapshot : IBroadcast
     {
         public gameStates Phase;
-        public double Deadline;
+        public uint DeadlineTick;
         public bool Running;
+        public int GameLength;
     }
 
     private NetworkManager _networkManager;
-    private double _deadline;
-    private double _nextSnapshotTime;
+    private uint _deadlineTick;
+    private uint _nextSnapshotTick;
+    private uint _nextIncomeTick;
     private bool _serverStartedRound;
     private bool _matchEndRequested;
-    private double _nextIncomeTime = double.PositiveInfinity;
 
-    private double ServerTime => _networkManager.TimeManager.TicksToTime(_networkManager.TimeManager.Tick);
+    // Keep deadlines on FishNet's tick grid. A signed difference also handles
+    // a wrapping tick counter for these short intervals.
+    private int TicksUntil(uint tick) => unchecked((int)(tick - _networkManager.TimeManager.Tick));
+    private uint IncomeIntervalTicks => (uint)Mathf.CeilToInt(Mathf.Max(.1f, passiveIncomeInterval) * _networkManager.TimeManager.TickRate);
+
+    // FishNet may dispatch requests before this frame's Update. The end tick
+    // already belongs to POSTGAME, even if the last published phase was GAME.
+    internal static bool AllowsGameplay(Component source)
+    {
+        var round = Instance;
+        return round != null && round.gameObject.scene == source.gameObject.scene &&
+            round._networkManager != null && round._networkManager.IsServerStarted &&
+            round.timerIsRunning && round.currentState == gameStates.GAME && round.TicksUntil(round._deadlineTick) > 0;
+    }
+
+    internal bool ResultsLocked => currentState == gameStates.POSTGAME ||
+        (currentState == gameStates.GAME && !AllowsGameplay(this));
+
+    private void Awake() => Instance = this;
 
     private void Start()
     {
@@ -51,6 +73,12 @@ public class RoundTimer : MonoBehaviour
             return;
         }
 
+        if (_networkManager.IsServerStarted)
+        {
+            var spawner = _networkManager.GetComponent<GameplayPlayerSpawner>();
+            if (spawner != null) gameLength = spawner.MatchMinutes * 60;
+            _networkManager.TimeManager.OnPreTick += AdvancePhases;
+        }
         _networkManager.ClientManager.RegisterBroadcast<RoundSnapshot>(OnSnapshot);
         if (GetComponent<MatchScoreboard>() == null) gameObject.AddComponent<MatchScoreboard>();
         if (GetComponent<MatchBoosts>() == null) gameObject.AddComponent<MatchBoosts>();
@@ -58,78 +86,85 @@ public class RoundTimer : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         if (_networkManager != null && _networkManager.IsServerStarted) _networkManager.GetComponent<AimIncidentRecorder>()?.FinishScene(gameObject.scene);
         if (_networkManager != null)
+        {
+            if (_networkManager.TimeManager != null) _networkManager.TimeManager.OnPreTick -= AdvancePhases;
             _networkManager.ClientManager.UnregisterBroadcast<RoundSnapshot>(OnSnapshot);
+        }
     }
 
     private void Update()
     {
         if (_networkManager == null) return;
 
-        double now = ServerTime;
+        var clock = _networkManager.TimeManager;
         if (_networkManager.IsServerStarted)
         {
             if (!_serverStartedRound)
             {
                 _serverStartedRound = true;
-                BeginPhase(gameStates.PREGAME, now, preGameLength);
+                BeginPhase(gameStates.PREGAME, clock.Tick, preGameLength);
             }
 
-            // Carry the deadline forward so a slow frame does not extend a phase.
-            while (timerIsRunning && now >= _deadline)
-            {
-                switch (currentState)
-                {
-                    case gameStates.PREGAME:
-                        BeginPhase(gameStates.GAME, _deadline, gameLength);
-                        break;
-                    case gameStates.GAME:
-                        BeginPhase(gameStates.POSTGAME, _deadline, postGameLength);
-                        break;
-                    case gameStates.POSTGAME:
-                        timerIsRunning = false;
-                        _nextIncomeTime = double.PositiveInfinity;
-                        SendSnapshot();
-                        if (!_matchEndRequested)
-                        {
-                            _matchEndRequested = true;
-                            _networkManager.GetComponent<GameplayPlayerSpawner>().ReturnToLobby();
-                        }
-                        break;
-                }
-            }
+            AdvancePhases();
 
             // Phase transitions take precedence, including at the GAME end boundary.
-            if (timerIsRunning && currentState == gameStates.GAME && now >= _nextIncomeTime)
+            if (AllowsGameplay(this) && TicksUntil(_nextIncomeTick) <= 0)
             {
                 if (TrackPlayerCurrency.instance != null)
                     TrackPlayerCurrency.instance.AddCurrencyToRegisteredPlayers(passiveIncomeAmount);
 
                 // One payout at most per frame; never burst-catch-up missed intervals.
-                _nextIncomeTime = now + Math.Max(0.1d, passiveIncomeInterval);
+                _nextIncomeTick = clock.Tick + IncomeIntervalTicks;
             }
 
             // Continue after stopping so late listeners also receive Postgame 00:00.
-            if (now >= _nextSnapshotTime) SendSnapshot();
+            if (TicksUntil(_nextSnapshotTick) <= 0) SendSnapshot();
         }
 
-        double remaining = timerIsRunning ? Math.Max(0d, _deadline - now) : 0d;
-        int seconds = (int)Math.Ceiling(remaining);
+        int remaining = timerIsRunning ? Math.Max(0, TicksUntil(_deadlineTick)) : 0;
+        int seconds = (remaining + clock.TickRate - 1) / clock.TickRate;
         timeText = string.Format("{0:00}:{1:00}", seconds / 60, seconds % 60);
     }
 
-    private void BeginPhase(gameStates phase, double startTime, int duration)
+    // Run before incoming tick data and after the clock advances in Update.
+    // Carry the old deadline forward so a slow frame cannot extend a phase.
+    private void AdvancePhases()
+    {
+        if (!_networkManager.IsServerStarted) return;
+        while (timerIsRunning && TicksUntil(_deadlineTick) <= 0)
+        {
+            switch (currentState)
+            {
+                case gameStates.PREGAME:
+                    BeginPhase(gameStates.GAME, _deadlineTick, gameLength);
+                    break;
+                case gameStates.GAME:
+                    BeginPhase(gameStates.POSTGAME, _deadlineTick, postGameLength);
+                    break;
+                case gameStates.POSTGAME:
+                    timerIsRunning = false;
+                    SendSnapshot();
+                    if (!_matchEndRequested)
+                    {
+                        _matchEndRequested = true;
+                        _networkManager.GetComponent<GameplayPlayerSpawner>().ReturnToLobby();
+                    }
+                    break;
+            }
+        }
+    }
+
+    private void BeginPhase(gameStates phase, uint startTick, int duration)
     {
         var incidents = _networkManager.GetComponent<AimIncidentRecorder>();
         if (phase == gameStates.GAME) incidents?.BeginMatch(gameObject.scene);
         else incidents?.FinishMatch("round ended");
-        if (phase != gameStates.GAME) MatchScoreboard.Instance?.ResetStreaks();
         SetPhase(phase);
-        _deadline = startTime + Math.Max(0, duration);
-        _nextIncomeTime = phase == gameStates.GAME
-            ? startTime + Math.Max(0.1d, passiveIncomeInterval)
-            : double.PositiveInfinity;
+        _deadlineTick = startTick + (uint)Math.Max(0, duration) * _networkManager.TimeManager.TickRate;
+        if (phase == gameStates.GAME) _nextIncomeTick = startTick + IncomeIntervalTicks;
         timerIsRunning = true;
         SendSnapshot();
     }
@@ -146,10 +181,11 @@ public class RoundTimer : MonoBehaviour
         _networkManager.ServerManager.Broadcast(new RoundSnapshot
         {
             Phase = currentState,
-            Deadline = _deadline,
+            DeadlineTick = _deadlineTick,
+            GameLength = gameLength,
             Running = timerIsRunning
         }, true, Channel.Reliable);
-        _nextSnapshotTime = ServerTime + 1d;
+        _nextSnapshotTick = _networkManager.TimeManager.Tick + _networkManager.TimeManager.TickRate;
     }
 
     private void OnSnapshot(RoundSnapshot snapshot, Channel channel)
@@ -157,7 +193,9 @@ public class RoundTimer : MonoBehaviour
         // The Host uses its authoritative state, not delayed copies of its own messages.
         if (_networkManager.IsServerStarted) return;
         SetPhase(snapshot.Phase);
-        _deadline = snapshot.Deadline;
+        gameLength = snapshot.GameLength;
+        _deadlineTick = snapshot.DeadlineTick;
         timerIsRunning = snapshot.Running;
     }
+
 }

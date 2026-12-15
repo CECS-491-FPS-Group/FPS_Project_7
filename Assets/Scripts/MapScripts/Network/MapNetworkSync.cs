@@ -57,8 +57,8 @@ public class MapNetworkSync : MonoBehaviour
     bool reported;
     int sentMatch;
     float nextRequest;
-    readonly Dictionary<NetworkConnection, string> clientFingerprints = new Dictionary<NetworkConnection, string>();
-    readonly Dictionary<NetworkConnection, bool> clientResults = new Dictionary<NetworkConnection, bool>();
+    readonly Dictionary<NetworkConnection, string> clientFingerprints = new(ConnectionReferenceComparer.Instance);
+    readonly Dictionary<NetworkConnection, bool> clientResults = new(ConnectionReferenceComparer.Instance);
 
     /// <summary>Number of the current match, counting from 1; 0 before the first map is known.</summary>
     public int Match
@@ -83,6 +83,10 @@ public class MapNetworkSync : MonoBehaviour
         bool same;
         return clientResults.TryGetValue(connection, out same) && same;
     }
+
+    // An unfinished client or server build is not a mismatch.
+    internal bool HasMapMismatch(NetworkConnection connection) =>
+        clientResults.TryGetValue(connection, out bool same) && !same;
 
     void Awake()
     {
@@ -148,7 +152,10 @@ public class MapNetworkSync : MonoBehaviour
         System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
         MapSelection selection = MapDirector.ChooseForMatch(climate, MapDirector.Templates.From(generator), options, random);
 
-        match++;
+        // RoundImplementation is recreated each round. Keep the number unique for the
+        // whole session so a delayed report from the previous scene cannot count here.
+        var spawner = manager.GetComponent<GameplayPlayerSpawner>();
+        match = spawner != null ? spawner.NextMapNumber() : match + 1;
         recipe = selection.Recipe;
         clientFingerprints.Clear();
         clientResults.Clear();
@@ -211,11 +218,13 @@ public class MapNetworkSync : MonoBehaviour
 
     void OnBuilt(NetworkConnection connection, MapBuiltMessage message, Channel channel)
     {
-        if (message.Match != match)
+        if (match == 0 || message.Match != match || !connection.IsActive || !connection.IsAuthenticated ||
+            !manager.ServerManager.Clients.TryGetValue(connection.ClientId, out var current) ||
+            !ReferenceEquals(current, connection) || clientFingerprints.ContainsKey(connection))
         {
             return;
         }
-        clientFingerprints[connection] = message.Fingerprint ?? "";
+        clientFingerprints[connection] = message.Fingerprint?.Length == 8 ? message.Fingerprint : "";
         Compare(connection);
     }
 
@@ -235,8 +244,8 @@ public class MapNetworkSync : MonoBehaviour
         }
         else
         {
-            Debug.LogError("[MapNetworkSync] Client " + connection.ClientId + " built a different map for match " + match + ": " + theirs +
-                ", server " + localFingerprint + ". Check that every player runs the same build.", this);
+            Debug.LogWarning("[MapNetworkSync] Client " + connection.ClientId + " built a different map for match " + match +
+                ". Check that every player runs the same build.", this);
         }
         if (OnClientMapBuilt != null)
         {

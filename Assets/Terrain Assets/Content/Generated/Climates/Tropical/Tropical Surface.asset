@@ -112,6 +112,12 @@ MonoBehaviour:
   roadTint: {r: 0.55, g: 0.52, b: 0.48, a: 1}
   roadTintStrength: 0.2
   roadEdge: {x: 0.45, y: 0.8}
+  roadWidth: 0.6
+  roadEdgeNoise: 0.45
+  roadMarkings: 0
+  roadRuts: 0.75
+  roadVerge: 2.5
+  roadVergeStrength: 0.4
   heightBlendDepth: 0.15
   macroScale: 150
   macroStrength: 0.12

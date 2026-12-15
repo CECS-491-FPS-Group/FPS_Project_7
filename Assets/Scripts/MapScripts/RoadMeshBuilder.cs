@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Builds the visible road surface as its own mesh strip with UVs that run along the road, so a tiling asphalt or gravel texture and any lane markings follow the road direction instead of being projected triplanar from the terrain.</summary>
+/// <summary>Roads on land are painted into the terrain from a road surface field, so they follow the ground exactly and merge at junctions. Bridge spans get a deck mesh with a collider.</summary>
 [DisallowMultipleComponent]
 public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
 {
@@ -20,7 +20,18 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
     Transform container;
     readonly System.Collections.Generic.List<Mesh> builtMeshes = new System.Collections.Generic.List<Mesh>();
 
-    public int LandVertexCount { get; private set; }
+    Texture2D surfaceField;
+
+    static readonly int FieldId = Shader.PropertyToID("_RoadField");
+    static readonly int FieldRectId = Shader.PropertyToID("_RoadFieldRect");
+    static readonly int FieldInfoId = Shader.PropertyToID("_RoadFieldInfo");
+    static readonly int BaseMapId = Shader.PropertyToID("_RoadBaseMap");
+    static readonly int NormalMapId = Shader.PropertyToID("_RoadNormalMap");
+    static readonly int ArmMapId = Shader.PropertyToID("_RoadARMMap");
+    static readonly int ColourId = Shader.PropertyToID("_RoadColour");
+
+    /// <summary>True while the terrain shader is painting this world's roads.</summary>
+    public bool HasRoadSurface { get { return surfaceField != null; } }
     public int BridgeVertexCount { get; private set; }
 
     void Awake()
@@ -63,6 +74,12 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
         }
     }
 
+    // Scene unload unsubscribes us before the generator raises OnCleared.
+    void OnDestroy()
+    {
+        Clear();
+    }
+
     public void RebuildForWorld()
     {
         Build();
@@ -100,7 +117,6 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
         host.transform.SetParent(transform, false);
         container = host.transform;
 
-        Ribbon land = new Ribbon();
         Ribbon bridges = new Ribbon();
         Vector3[] points = roads.Points;
         float halfWidth = roads.HalfWidth;
@@ -142,31 +158,24 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
                 Vector3 bRight = b - perpB * halfWidth + Vector3.up * lift;
 
                 bool deck = roads.IsBridgePoint(ia) || roads.IsBridgePoint(ib);
-                if (deck && !decks)
+                if (!deck || !decks)
                 {
                     continue;
                 }
 
-                Ribbon target = deck ? bridges : land;
-
-                target.AddQuad(aLeft, bLeft, bRight, aRight, v0, v1, Vector3.up);
-
-                if (deck)
-                {
-                    Vector3 drop = Vector3.down * deckThickness;
-                    target.AddQuad(aLeft + drop, bLeft + drop, bRight + drop, aRight + drop, v0, v1, Vector3.down);
-                    target.AddQuad(aLeft, bLeft, bLeft + drop, aLeft + drop, v0, v1, perpA);
-                    target.AddQuad(aRight, bRight, bRight + drop, aRight + drop, v0, v1, -perpA);
-                }
+                Vector3 drop = Vector3.down * deckThickness;
+                bridges.AddQuad(aLeft, bLeft, bRight, aRight, v0, v1, Vector3.up);
+                bridges.AddQuad(aLeft + drop, bLeft + drop, bRight + drop, aRight + drop, v0, v1, Vector3.down);
+                bridges.AddQuad(aLeft, bLeft, bLeft + drop, aLeft + drop, v0, v1, perpA);
+                bridges.AddQuad(aRight, bRight, bRight + drop, aRight + drop, v0, v1, -perpA);
             }
         }
 
-        LandVertexCount = land.VertexCount;
         BridgeVertexCount = bridges.VertexCount;
 
-        if (renders && land.VertexCount > 0)
+        if (renders)
         {
-            CreateMeshObject("Road Surface", land.ToMesh(), ActiveRoadMaterial, layer, false, true);
+            PaintRoads(layout, textureLength);
         }
 
         if (bridges.VertexCount > 0)
@@ -176,6 +185,59 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
         }
 
         GeneratedObjects.MarkTree(host);
+    }
+
+    void PaintRoads(WorldLayout layout, float textureLength)
+    {
+        Rect world = terrainGenerator.WorldRect;
+        if (world.width <= 0f)
+        {
+            return;
+        }
+
+        surfaceField = RoadSurfaceField.Build(layout, world, world.width > 640f ? 2048 : 1024);
+
+        Material material = ActiveRoadMaterial;
+        Texture albedo = Texture2D.grayTexture;
+        Texture normal = Texture2D.normalTexture;
+        Texture arm = Texture2D.whiteTexture;
+        Color colour = Color.white;
+        float metres = 3f;
+        float smoothness = 1f;
+
+        if (material != null)
+        {
+            if (material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != null)
+            {
+                albedo = material.GetTexture("_BaseMap");
+                metres = textureLength / Mathf.Max(0.01f, material.GetTextureScale("_BaseMap").y);
+            }
+            string normalName = material.HasProperty("_NormalMap") ? "_NormalMap" : "_BumpMap";
+            if (material.HasProperty(normalName) && material.GetTexture(normalName) != null)
+            {
+                normal = material.GetTexture(normalName);
+            }
+            if (material.HasProperty("_ARMMap") && material.GetTexture("_ARMMap") != null)
+            {
+                arm = material.GetTexture("_ARMMap");
+            }
+            else
+            {
+                smoothness = 0.35f;
+            }
+            if (material.HasProperty("_BaseColor"))
+            {
+                colour = material.GetColor("_BaseColor").linear;
+            }
+        }
+
+        Shader.SetGlobalTexture(FieldId, surfaceField);
+        Shader.SetGlobalTexture(BaseMapId, albedo);
+        Shader.SetGlobalTexture(NormalMapId, normal);
+        Shader.SetGlobalTexture(ArmMapId, arm);
+        Shader.SetGlobalColor(ColourId, colour);
+        Shader.SetGlobalVector(FieldRectId, new Vector4(world.xMin, world.yMin, 1f / world.width, 1f / world.height));
+        Shader.SetGlobalVector(FieldInfoId, new Vector4(layout.Roads.HalfWidth, 1f, 1f / metres, smoothness));
     }
 
     /// <summary>The climate's road material when it has one, otherwise the material assigned here.</summary>
@@ -213,6 +275,17 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
         }
         builtMeshes.Clear();
 
+        if (surfaceField != null)
+        {
+            if (Shader.GetGlobalTexture(FieldId) == surfaceField)
+            {
+                Shader.SetGlobalTexture(FieldId, null);
+                Shader.SetGlobalVector(FieldInfoId, Vector4.zero);
+            }
+            GeneratedObjects.Destroy(surfaceField);
+            surfaceField = null;
+        }
+
         if (container == null)
         {
             return;
@@ -220,7 +293,6 @@ public class RoadMeshBuilder : MonoBehaviour, IWorldCompanion
 
         GeneratedObjects.Destroy(container.gameObject);
         container = null;
-        LandVertexCount = 0;
         BridgeVertexCount = 0;
     }
 
