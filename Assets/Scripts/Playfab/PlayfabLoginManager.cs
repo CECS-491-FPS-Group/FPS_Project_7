@@ -47,7 +47,10 @@ public class PlayfabLoginManager : MonoBehaviour
 
     void OnError(PlayFabError error)
     {
-        Debug.LogWarning($"PlayFab request failed ({error.Error}).");
+        Debug.Log("Error when logging in!");
+        Debug.Log(error.GenerateErrorReport());
+        showToast("Error when attempting request!");
+        showToast(error.GenerateErrorReport());
     }
 
     // these 3 functions handle creating a new account with an email and password
@@ -100,9 +103,9 @@ public class PlayfabLoginManager : MonoBehaviour
         // The SDK attaches the original email/password request to the result.
         result.Request = null;
         login = result;
-        menu.OnSuccessfulLogin(username);
-        if (!string.IsNullOrWhiteSpace(username)) DisplayNameAvailable?.Invoke();
-        else StartCoroutine(RequestMissingProfile(result));
+        loggedIn = true;
+        username = login.InfoResultPayload.PlayerProfile.DisplayName;
+        manager.OnSuccessfulLogin(username);
     }
 
     // A new account can authenticate before its public profile is available.
@@ -146,6 +149,21 @@ public class PlayfabLoginManager : MonoBehaviour
         if (this == null || attempt != _loginAttempt || menu == null || !menu.isActiveAndEnabled) return;
         showToast("Error when Logging in!");
         OnError(error);
+    }
+
+    public void ChangeDisplayName(string newDisplayName)
+    {
+        var request = new UpdateUserTitleDisplayNameRequest
+        {
+            DisplayName = newDisplayName
+        };
+        PlayFabClientAPI.UpdateUserTitleDisplayName(request, OnDisplayNameChangeSuccess, OnError);
+    }
+
+    void OnDisplayNameChangeSuccess(UpdateUserTitleDisplayNameResult result)
+    {
+        showToast("Successfully changed display name!");
+        username = result.DisplayName;
     }
 
     public void UploadMatchResult(string matchScoreboardJson)
