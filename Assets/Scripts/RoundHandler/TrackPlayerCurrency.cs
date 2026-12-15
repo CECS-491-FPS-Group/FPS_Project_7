@@ -12,6 +12,8 @@ using UnityEngine;
 
 public class TrackPlayerCurrency : MonoBehaviour
 {
+
+    [SerializeField] private int startingCurrency = 500;
     public static TrackPlayerCurrency instance { get; private set; }
     public int LocalBalance { get; private set; }
     public bool HasLocalBalance { get; private set; }
@@ -78,7 +80,8 @@ public class TrackPlayerCurrency : MonoBehaviour
         if (!_networkManager.IsServerStarted || !connection.IsActive || !connection.IsAuthenticated ||
             !connection.Objects.Contains(player) || !IsGameplayPlayer(player) || _balances.ContainsKey(connection)) return;
 
-        _balances.Add(connection, 0);
+        //_balances.Add(connection, 0); -Thanh
+        _balances.Add(connection, Mathf.Max(0, startingCurrency));
         Debug.Log($"[Currency] Server registered connection {connection.ClientId} with balance 0.", this);
         SendBalance(connection);
     }
