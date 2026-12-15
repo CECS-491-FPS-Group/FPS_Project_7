@@ -297,6 +297,42 @@ public static class MultiplayerMenuChecks
         Debug.Log("[Multiplayer check] Passed: " + label);
     }
 
+    private static async Task<MapNetworkSync> StartWithHeldFingerprint(NetworkLobbyUI lobby, int priorMatch)
+    {
+        // Delay just the fingerprint report while real LAN authentication, scene presence,
+        // the terrain and the seed handshake all complete. Release it on the normal send path.
+        MapNetworkSync map = null;
+        var sent = typeof(MapNetworkSync).GetField("sentMatch", Hidden);
+        void HoldReport(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            if (scene.name != "RoundImplementation") return;
+            map = scene.GetRootGameObjects().Select(root => root.GetComponentInChildren<MapNetworkSync>()).First(v => v != null);
+            map.OnLocalMapBuilt += _ => sent.SetValue(map, map.Match);
+        }
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += HoldReport;
+        try
+        {
+            lobby.StartGameClicked();
+            if ((bool)Call(lobby, "TrySetMatchMinutes", 3) || lobby.MatchMinutes != 12 ||
+                Field<Button>(lobby, "_shorter").interactable) throw new Exception("Transition changed settings");
+            await Until(() => map != null && map.LocalFingerprint.Length > 0, "production map built with delayed report", 120);
+        }
+        finally { UnityEngine.SceneManagement.SceneManager.sceneLoaded -= HoldReport; }
+        if (map.Match <= priorMatch) throw new Exception("Map number reused across scenes");
+        var serverHost = InstanceFinder.ServerManager.Clients.Values.Single(c => c.IsLocalClient);
+        var spawner = Find<GameplayPlayerSpawner>();
+        await Until(() => serverHost.Scenes.Contains(map.gameObject.scene) &&
+            Field<System.Collections.Generic.Dictionary<NetworkConnection, int>>(spawner, "_terrainReady")
+                .TryGetValue(serverHost, out int seed) && seed == map.generator.Seed, "scene and correct seed reported");
+        // A report for a previous round must not unlock this one, even with the correct fingerprint.
+        Call(map, "OnBuilt", serverHost, new MapNetworkSync.MapBuiltMessage
+            { Match = priorMatch, Fingerprint = map.LocalFingerprint }, Channel.Reliable);
+        Call(spawner, "TrySpawnPlayer", serverHost, map.gameObject.scene);
+        if (map.IsClientOnSameMap(serverHost) || Find<Health>()?.IsSpawned == true)
+            throw new Exception("Player spawned before fingerprint agreement");
+        return map;
+    }
+
     private static async void Exercise()
     {
         bool passed = false;
@@ -417,12 +453,14 @@ public static class MultiplayerMenuChecks
                 "unready disables start and preserves identity");
             lanLobby.ReadyUpClicked();
             await Until(() => lanLobby.startGameButton.interactable, "LAN host ready again");
-            lanLobby.StartGameClicked();
-            if ((bool)Call(lanLobby, "TrySetMatchMinutes", 3) || lanLobby.MatchMinutes != 12 ||
-                Field<Button>(lanLobby, "_shorter").interactable) throw new Exception("Transition changed settings");
+            var map = await StartWithHeldFingerprint(lanLobby, 0);
+            int firstMatch = map.Match;
+            var serverHost = InstanceFinder.ServerManager.Clients.Values.Single(c => c.IsLocalClient);
+            typeof(MapNetworkSync).GetField("sentMatch", Hidden).SetValue(map, 0);
             await Until(() => lanLobby == null && Find<Health>()?.IsSpawned == true &&
                 MatchScoreboard.Instance?.PlayerNamesText.Contains("<Host> North") == true &&
                 mp.Transports[0].GetMaximumClients() == 4, "LAN cap and identity survive lobby destruction", 120);
+            await Until(() => map.IsClientOnSameMap(serverHost), "released fingerprint accepted and player spawned");
             var timer = Find<RoundTimer>();
             await Until(() => timer.gameLength == 720 && timer.preGameLength == 15 && timer.postGameLength == 15,
                 "locked selection reaches the production round with unchanged outer phases");
@@ -432,6 +470,25 @@ public static class MultiplayerMenuChecks
                 "LAN cap and identity survive lobby recreation");
             await Until(() => Find<NetworkLobbyUI>().MatchMinutes == 12 &&
                 Field<Button>(Find<NetworkLobbyUI>(), "_shorter").interactable, "same lobby retains and unlocks duration");
+
+            // Use the real transport. The first report is final, and a mismatched host
+            // must safely abandon the map even if a second, correct report follows it.
+            lanLobby = Find<NetworkLobbyUI>();
+            lanLobby.ReadyUpClicked();
+            await Until(() => lanLobby.startGameButton.interactable, "same LAN lobby ready for second match");
+            map = await StartWithHeldFingerprint(lanLobby, firstMatch);
+            bool? agreed = null;
+            map.OnClientMapBuilt += (_, same) => agreed = same;
+            string wrong = map.LocalFingerprint == "00000000" ? "00000001" : "00000000";
+            InstanceFinder.ClientManager.Broadcast(new MapNetworkSync.MapBuiltMessage { Match = map.Match, Fingerprint = wrong });
+            InstanceFinder.ClientManager.Broadcast(new MapNetworkSync.MapBuiltMessage { Match = map.Match, Fingerprint = map.LocalFingerprint });
+            await Until(() => agreed == false, "same seed with mismatched geometry rejected");
+            if (map.IsClientOnSameMap(serverHost) || Find<Health>()?.IsSpawned == true)
+                throw new Exception("Duplicate fingerprint overrode mismatch");
+            await Until(() => Find<NetworkLobbyUI>()?.IsClientInitialized == true &&
+                Find<NetworkLobbyUI>().MatchMinutes == 12 && Find<Health>() == null,
+                "host map failure returns to the same usable lobby without spawning");
+
             ClientDisconnectRecovery.ReturnToMenu();
             await Until(() => Find<LobbyConnection>() != null && !ClientDisconnectRecovery.InProgress, "host leave returns to reusable menu");
 

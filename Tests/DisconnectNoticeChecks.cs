@@ -38,6 +38,12 @@ internal static class DisconnectNoticeChecks
         state.CompleteRecovery(); state.BeginAttempt(); state.Authenticate();
         Check(state.BeginRecovery(false) && state.Message == lost, "ordinary loss after enforcement has no stale reason");
         state.CompleteRecovery(); state.BeginAttempt(); state.Authenticate();
+        state.ReceiveReason(DisconnectNoticeState.MapSync);
+        Check(state.BeginRecovery(false), "map synchronization failure recovers");
+        Check(state.Message == "Could not synchronize the match map. Check that everyone is using the same build and try again.", "map sync has its own reason");
+        state.CompleteRecovery(); state.BeginAttempt(); state.Authenticate();
+        Check(state.BeginRecovery(false) && state.Message == lost, "map notice does not survive a new session");
+        state.CompleteRecovery(); state.BeginAttempt(); state.Authenticate();
         state.ReceiveReason(0); state.BeginRecovery(false);
         Check(state.Message == lost, "empty reason never implies enforcement");
         state.CompleteRecovery(); state.BeginAttempt(); state.Authenticate();
