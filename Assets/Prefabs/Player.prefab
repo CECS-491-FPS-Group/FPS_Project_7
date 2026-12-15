@@ -2210,9 +2210,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1240188883754520712, guid: 3eb45008253d7524aa9c7cbd84b6f394, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7073636340004147489}
-    - targetCorrespondingSourceObject: {fileID: 1240188883754520712, guid: 3eb45008253d7524aa9c7cbd84b6f394, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7246387837449988105}
   m_SourcePrefab: {fileID: 100100000, guid: 3eb45008253d7524aa9c7cbd84b6f394, type: 3}
 --- !u!114 &3796551342132589643 stripped
 MonoBehaviour:
@@ -2381,21 +2378,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerItemSpawn
   spawnPoint: {fileID: 6928646731965548664}
---- !u!114 &7246387837449988105
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3796551342132589644}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c0dadc9fe02516745bb9a1cabd11bdfb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerInventory
-  _componentIndexCache: 255
-  _addedNetworkObject: {fileID: 5649512760357634947}
-  _networkObjectCache: {fileID: 0}
 --- !u!4 &4610524900827344630 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1908921049238719026, guid: 3eb45008253d7524aa9c7cbd84b6f394, type: 3}

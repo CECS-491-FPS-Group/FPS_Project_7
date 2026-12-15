@@ -90,8 +90,12 @@ public class ShopMenuUI : MonoBehaviour
 
             ShopManager.ShopItem item = shopManager.ShopItems[i];
 
-            if (item.prefab == null)
+            if (item.prefab == null && !item.isHealthItem)
                 continue;
+
+            string itemName = item.isHealthItem
+                ? "Health +" + item.healAmount
+                : item.prefab.name;
 
             Button button = Instantiate(
                 itemButtonPrefab,
@@ -101,7 +105,7 @@ public class ShopMenuUI : MonoBehaviour
             TMP_Text text = button.GetComponentInChildren<TMP_Text>();
 
             if (text != null)
-                text.text = $"{item.prefab.name} - ${item.price}";
+                text.text = $"{itemName} - ${item.price}";
 
             button.onClick.AddListener(() => SelectItem(index));
         }

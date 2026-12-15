@@ -10,6 +10,9 @@ public class ShopManager : NetworkBehaviour
     {
         public GameObject prefab;
         public int price = 100;
+
+        public bool isHealthItem;
+        public int healAmount = 50;
     }
 
     [SerializeField] private List<ShopItem> shopItems = new();
@@ -47,19 +50,12 @@ public class ShopManager : NetworkBehaviour
 
         ShopItem item = shopItems[index];
 
-        if (item.prefab == null || item.price <= 0)
+        if (!item.isHealthItem && item.prefab == null)
             return;
 
         NetworkObject player = connection.FirstObject;
 
         if (player == null)
-            return;
-
-        PlayerItemSpawn playerSpawn =
-            player.GetComponent<PlayerItemSpawn>();
-
-        if (playerSpawn == null ||
-            playerSpawn.SpawnPoint == null)
             return;
 
         TrackPlayerCurrency currency = TrackPlayerCurrency.instance;
@@ -70,6 +66,18 @@ public class ShopManager : NetworkBehaviour
             Debug.Log("Not enough currency");
             return;
         }
+
+        if (item.isHealthItem)
+        {
+            player.GetComponent<Health>().Heal(item.healAmount);
+            return;
+        }
+
+        PlayerItemSpawn playerSpawn =
+            player.GetComponent<PlayerItemSpawn>();
+
+        if (playerSpawn == null || playerSpawn.SpawnPoint == null)
+            return;
 
         if (!playerItems.ContainsKey(connection))
             playerItems[connection] = new List<PurchasedItem>();
