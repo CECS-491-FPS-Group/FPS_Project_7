@@ -2,8 +2,10 @@
 
 For December's PlayFab login, LAN capacity and mixed-platform tests see the
 [multiplayer handoff](MultiplayerHandoff.md). [Disconnect recovery](DisconnectRecovery.md#current-messages)
-lists the neutral fallback and the two explicit server reasons. Enforcement
-and both ReportOnly defaults are unchanged. The Windows build identities below
+lists the neutral fallback, the two explicit enforcement reasons and the
+separate map synchronization notice. The [map agreement check](MultiplayerHandoff.md#production-maps)
+controls placement independently of static integrity and movement policy.
+Enforcement and both ReportOnly defaults are unchanged. The Windows build identities below
 belong to their original test runs.
 
 The December [round policy](MultiplayerHandoff.md#round-authority) supersedes

@@ -4,9 +4,12 @@ For the current PlayFab login, LAN and Relay implementation see the
 [multiplayer handoff](MultiplayerHandoff.md). The account recommendations below
 describe the branches available during the November audit.
 
-The [December expansion audit](MultiplayerExpansionAudit.md) covers the newer
-map and cosmetic tips, bot compatibility, roster size and proposed teams.
-Those branches remain separate from the four-player match-rules changes.
+The testing branch now includes the smaller maps in `fdd69035` through team
+baseline `65958165` (the additional commit added the README). The original
+31 multiplayer files and 247 local metadata entries had no overlapping paths
+with the 93 incoming changes. The [December expansion audit](MultiplayerExpansionAudit.md)
+records planned work on cosmetics, capacity, teams and bots. No separate
+feature branch was merged for this integration.
 
 2026-11-13 refresh: see [CombinedIntegration.md](CombinedIntegration.md). All pinned
 team tips remain unchanged; selective terrain/audio ports count as included despite

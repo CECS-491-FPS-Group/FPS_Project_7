@@ -1,16 +1,16 @@
 # Multiplayer expansion decisions
 
-**Planning only · 2026-12-14.** The [playable version](MultiplayerHandoff.md) is
-four-human Free-for-All on `2ba67b69` plus the local match-rules patch. The
-observations below also use isolated copies of `origin/main` at `fdd69035` and
-`origin/cosmetics-test` at `b6e910eb`, and source history for the bot work.
-None of these tips has been integrated into the playable version.
+**Expansion remains planned.** The [playable version](MultiplayerHandoff.md)
+is four-human Free-for-All. The December 14 audit compared `2ba67b69` with
+isolated copies of `fdd69035` and `origin/cosmetics-test` at `b6e910eb`.
+The smaller maps are now integrated through `65958165`. Cosmetics, teams,
+larger rooms and bots remain separate work.
 
 ## Recommended sequence
 
 | Next increment | Relative effort | Risk | Evidence to require before expanding |
 | --- | --- | --- | --- |
-| Accept four-player FFA on matching Mac and Windows builds, then retest the new maps on both | Small | Medium | Two natural rounds each way over Relay, late join, voice and LAN overflow checks |
+| Accept four-player FFA on the integrated maps using matching Mac and Windows builds | Small | Medium | Two natural rounds each way over Relay, late join, voice and LAN overflow checks |
 | Two hats and none, coordinated with James | Medium | Medium | Working selection and login, fitted models and correct visibility across clients |
 | Selectable four/eight rooms, flexible rosters, measure voice | Medium–large | High | Eight physical clients, bounded voice traffic, one winner for the last slot, playable frame and tick times |
 | Two-team mode for humans, first at four | Large | High | FFA unchanged, fair reachable maps, correct scores and lifecycle under churn |
@@ -157,24 +157,24 @@ separately. Evaluate a smaller speech representation only after measurements.
 `fdd69035` changes 92 files including painted roads, new building interiors,
 lighting, terrain settings and standalone showcase tools. `ResolvedMap` also
 scales point-of-interest count, spacing and edge inset down for smaller worlds.
-There is no direct file overlap with this patch. The enabled match still uses `MapNetworkSync`
+The enabled match uses `MapNetworkSync`
 and `MapDirector` (random climate, 24 candidates, 8 evaluated and up to 64
 rescue attempts). The server publishes a recipe and resends it for late joins.
-Peers report fingerprints. `GameplayPlayerSpawner` waits for authentication,
-start scenes, gameplay presence, generated terrain and the matching **seed**.
-It does not require a matching fingerprint. The unchanged generator version
-alone cannot protect against mixed map revisions. Build every device from the
-same revision. Slow map generation can still consume pregame time.
+`GameplayPlayerSpawner` now requires both the current seed and completed
+fingerprint for the actual connection and round. The former seed-only check
+allowed a different grid into gameplay. See [production maps](MultiplayerHandoff.md#production-maps).
+Build every device from the same revision. Slow generation consumes pregame time.
 
 The existing FFA search uses 12 central offsets then rings starting at 18 m,
 spaced 8 m out to half-width minus 12 m. It requires at least 4 m horizontal
 separation and calls `TerrainGenerator.TryGetDrySurface` on ready colliders.
 That selects the highest eligible generated surface above sea level + 0.05 m,
-including bridges and roofs. It skips unwalkable vegetation. The spawner then
+including bridges and roofs. It skips unwalkable vegetation. The spawner now
+excludes generated building surfaces, including enclosed roofs, and
 checks controller slope, scaled feet clearance and capsule overlap, ignoring
 triggers and the respawning actor itself. It retries after one second.
 
-**Isolated Unity spatial survey.** Used the production generator with Full
+**Earlier isolated Unity spatial survey.** Used the production generator with Full
 profile, nine climates and three reproducible director RNG inputs per climate
 (2385, 7161, 49107). The baseline geometry was verified identical in the
 cosmetics archive. Enumerated the real spawn candidates, mirrored the current
@@ -190,6 +190,18 @@ All 54 had at least 16 separated sites. Two example bands west/east of center,
 16–30% of world width along X and within 20% along Z, had at least 174 static
 sites per side on the older maps and 18 on the newer ones. Those raw band
 counts do not establish simultaneous occupancy, walkable routes or fairness.
+
+**Integrated occupancy tests.** Across 81 climate and seed combinations,
+the real placement search using simulated player entries and occupied
+CharacterControllers found 4, 8 and 16 clear, separated positions. Every
+controller could move at least 4 m while the others remained present. A
+temporary full-world navigation mesh using terrain and structure colliders,
+capsule dimensions and liquid exclusions found one shared walking region for
+81/81 groups of four, 79/81 groups of eight and 78/81 groups of sixteen.
+Recheck Mountains seeds `679154192` and `-1646149398` for eight and sixteen,
+and Swamp `-1389943337` for sixteen. This graph approximates walking without
+jumps. Only four participants were networked. Validate connected regions,
+traversal with live players and sufficient reserve sites before raising the cap.
 
 For TDM, derive mirrored region pairs from **active** `WorldCentre` and
 `WorldRect` after generation. Try several orientations and band widths. Factor

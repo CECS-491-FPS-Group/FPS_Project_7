@@ -1,7 +1,8 @@
 # Multiplayer and PlayFab handoff
 
-Reviewed 2026-12-14 against `2ba67b69` plus the display-name, stabilization and
-match-rules changes. The current game is four-player Free-for-All. See the
+The integrated four-player Free-for-All build includes the smaller procedural
+maps from `fdd69035` through the team baseline `65958165`, PlayFab names,
+lobby fixes and configurable match rules. See the
 [expansion audit](MultiplayerExpansionAudit.md) for proposed follow-up work.
 Use Unity **6000.3.8f1** and rebuild **every** peer from the same source. Both the
 lobby SyncVar layout and round snapshot changed. Start at
@@ -57,7 +58,8 @@ Unity Services sign-in nor Relay. No offline account path has been added.
   remain independent. Each player selects **READY**. Only the host can select
   **START GAME** once everyone is ready. The server rechecks the roster and
   duration, locks the controls and loads `RoundImplementation` globally.
-- `GameplayPlayerSpawner` waits for scene presence and matching terrain readiness.
+- `GameplayPlayerSpawner` waits for scene presence, terrain readiness and
+  [map agreement](#production-maps).
   A departing peer frees its slot. A replacement can still join a running LAN
   match by direct address and goes through the same spawn checks.
   Hold **Tab** by default for scores. After postgame the server recreates the
@@ -67,8 +69,49 @@ Unity Services sign-in nor Relay. No offline account path has been added.
   `ClientDisconnectRecovery`. Host departure ends the session. Recovery retires the
   old manager, clears session data and loads MainMenu for a new login. Rejoin
   manually. There is no host migration. Unexpected loss gets a neutral notice.
-  Only explicit server reasons identify file verification or movement. See
+  Only explicit server reasons identify file verification, movement or map sync. See
   [disconnect messages](DisconnectRecovery.md#current-messages).
+
+## Production maps
+
+`RoundImplementation` uses the Full generator and collider LOD 0. Its **New
+World Settings** selects 2×2 chunks of 196 m. The current square spans −294
+through 98 m on both horizontal axes, with center (−98, −98) and width 392 m.
+`WorldBoundary` follows the generated rectangle. Use `WorldRect` and
+`ActiveWorldSettings.WorldCentre(MeshWorldSize)` for placement. The old
+980 m square centered at zero is historical.
+
+1. The server's `MapNetworkSync` selects a random supported climate and asks
+   `MapDirector` for a recipe (24 candidates, 8 evaluated, up to 64 rescue
+   attempts). `ResolvedMap` applies parameters and scales layout spacing and
+   point counts for the active grid. The server broadcasts the recipe, sends it
+   to late joiners and responds to retries from clients that missed it on load.
+2. Every peer generates locally. The server requires an active, authenticated
+   connection in the loaded scene, ready colliders, the recipe's seed and a
+   matching completed `MapFingerprint` before spawning. Fingerprints include
+   sampled heights, roads, points of interest and object counts. They wait for
+   vegetation. Either side can finish first. The server numbers maps across
+   scene recreation and accepts only the first current report per connection.
+   This detects common generation differences. A sampled, client-reported hash
+   cannot certify a build, every collider or an honest client.
+3. A mismatch or a missing report after 90 seconds of gameplay scene presence
+   ends the affected remote connection with a map notice. A local host failure
+   returns the group to the lobby. This is independent of anti-cheat enforcement.
+   The timer keeps running during generation. Never mix old and new builds.
+4. Placement and respawn require map agreement, dry support, valid slope,
+   clear capsule and at least four metres between players. Search continues
+   past generated buildings, including flat roofs. Bridge decks remain eligible.
+   Unavailable candidates are retried. Disconnect and lobby return remove
+   per-player readiness. On scene unload the road, structure and water
+   components release their generated textures and meshes. Climate surface
+   arrays are cached for reuse.
+
+For a mismatch, compare the host and affected client's `[MapNetworkSync] Built`
+lines for the same round, including climate, seed and fingerprint. Compare
+the source checksums and rebuild mismatched peers. Share only the relevant
+redacted lines. Run `TerrainIntegrationChecks.Run` and
+`MapMatchSoakTest.RunFromCommandLine -soakMaps 6` as separate Editor batch
+methods. The soak report is under `Logs/MapQualitySelfTest/MatchSoakTest.md`.
 
 ## Round authority
 
@@ -136,7 +179,17 @@ secrets off every distributed build, including player hosts.
 
 ## Verification and remaining acceptance
 
-- **Match-rules run on Apple Silicon** — Unity 6000.3.8f1 compiled and FishNet
+- **Integrated maps on Apple Silicon.** All nine standalone suites (2,464
+  checks) and six Editor suites (471 checks) passed. The map soak passed
+  54/54 across nine climates. Four local player processes agreed on all nine
+  test maps, moved and respawned 36 times with no movement reports. A second
+  run covered two respawn waves. Delayed, stale, missing and mismatched map
+  reports exercised the spawn gate and recovery. Separate native ARM64 and
+  Rosetta players agreed on 81/81 recipe fingerprints. Five offline Editor
+  survey fingerprints differed from those players. Use matching standalone
+  builds for acceptance and verify Windows against Mac over Relay.
+
+- **Earlier match-rules run on Apple Silicon (`2ba67b69` plus local changes)** — Unity 6000.3.8f1 compiled and FishNet
   generated the round, identity and scoreboard serializers. All nine standalone
   suites passed (2,461 checks). Unity passed 51 menu checkpoints, 23 server
   checks, 61 gameplay decisions including the exact end tick, 19 load,

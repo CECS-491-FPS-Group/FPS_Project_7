@@ -3,7 +3,7 @@
 ## December 2026 update
 
 Ordinary connection loss now has a neutral message. Only an authenticated
-server notice can select the file verification or movement explanation. An
+server notice can select the file verification, movement or map explanation. An
 intentional leave stays quiet. A failed LAN join before authentication stays
 in the join menu and can be retried. See the [multiplayer handoff](MultiplayerHandoff.md)
 for the PlayFab login shown after an established session ends.
@@ -83,10 +83,10 @@ Installed FishNet source:
   FishNet's current queue before disposing its manager, rather than abandoning a
   disabled-activation operation. Remaining queued client loads skip once disconnected.
 
-`FileAntiCheat` now sends a reliable, targeted one-byte Notice before the existing
+`FileAntiCheat` and `GameplayPlayerSpawner` use a reliable, targeted one-byte Notice before
 Disconnect(false). No server handler accepts this notice from clients. Only codes
-1=integrity and 2=movement are recognized; arbitrary text is never received. The
-installed bounded graceful-close interval is reused; no extra timer/ACK is added.
+1 (integrity), 2 (movement) and 3 (map sync) are recognized. No free text is
+accepted. The existing bounded graceful-close interval handles delivery.
 Existing gameplay RPCs check sender IsActive, so a disconnecting sender cannot fire,
 reload, switch weapons, acknowledge respawn, ready or report ping. Terrain/boost/
 snapshot requests also validate active connections. No detector or threshold changes.
@@ -110,7 +110,14 @@ The **Dismiss** button supports keyboard selection.
 | --- | --- |
 | 1 · File integrity | Disconnected because game file verification failed. Please restore the original game files and try again. |
 | 2 · Movement | Disconnected because your movement exceeded the server's allowed limits. |
+| 3 · Map sync | Could not synchronize the match map. Check that everyone is using the same build and try again. |
 | Missing or unknown | Connection to the server was lost. |
+
+The host sends code 3 if a remote map fingerprint differs or readiness is
+still missing 90 seconds after gameplay scene presence. No player is spawned.
+The remote returns to login while compatible players remain in the match.
+If the host's own map fails, the group returns to the lobby. Neither case
+changes an anti-cheat threshold or identifies cheating.
 
 Edit the text in `Assets/Scripts/DisconnectNoticeState.cs` and the panel in
 `Assets/Scripts/ClientDisconnectRecovery.cs`. Rebuild clients and prepare a
