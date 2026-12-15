@@ -58,9 +58,29 @@ public sealed class ClientDisconnectRecovery : MonoBehaviour
     }
     private void OnClientState(ClientConnectionStateArgs args)
     {
-        if (args.ConnectionState == LocalConnectionState.Starting) ClearForAttempt();
-        if (args.ConnectionState != LocalConnectionState.Stopped || _quitting || _manager.IsServerStarted) return;
-        if (_state.BeginRecovery(false)) StartCoroutine(ReturnLocally());
+        if (args.ConnectionState == LocalConnectionState.Starting)
+            ClearForAttempt();
+
+        if (args.ConnectionState != LocalConnectionState.Stopped ||
+            _quitting ||
+            _manager.IsServerStarted)
+        {
+            return;
+        }
+
+        // RejoinManager and LanHostMigrationManager own unexpected disconnects
+        // from an established LAN session. Do not clear LocalLobbySession or
+        // destroy the persistent NetworkManager before they can recover.
+        if (LocalLobbySession.CanReconnect &&
+            (LanHostMigrationManager.TryStartUnexpectedHostRecovery() ||
+             LanHostMigrationManager.MigrationInProgress ||
+             RejoinManager.CanHandleDisconnect))
+        {
+            return;
+        }
+
+        if (_state.BeginRecovery(false))
+            StartCoroutine(ReturnLocally());
     }
 
     private void OnServerState(ServerConnectionStateArgs args)
@@ -196,3 +216,4 @@ public sealed class ClientDisconnectRecovery : MonoBehaviour
     private void OnApplicationQuit() { _quitting = true; _state.Dismiss(); }
     private void OnDestroy() { Unbind(); HideNotice(); if (_instance == this) _instance = null; }
 }
+

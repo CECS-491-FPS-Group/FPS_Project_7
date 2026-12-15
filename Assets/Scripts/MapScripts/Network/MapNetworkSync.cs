@@ -110,6 +110,8 @@ public class MapNetworkSync : MonoBehaviour
             return;
         }
         manager.ClientManager.RegisterBroadcast<MapRecipeMessage>(OnRecipe);
+        manager.ClientManager.OnAuthenticated += OnLocalClientAuthenticated;
+        manager.ClientManager.OnClientConnectionState += OnLocalClientState;
         manager.ServerManager.RegisterBroadcast<MapRequestMessage>(OnRequest);
         manager.ServerManager.RegisterBroadcast<MapBuiltMessage>(OnBuilt);
         manager.ServerManager.OnServerConnectionState += OnServerState;
@@ -130,6 +132,8 @@ public class MapNetworkSync : MonoBehaviour
             return;
         }
         manager.ClientManager.UnregisterBroadcast<MapRecipeMessage>(OnRecipe);
+        manager.ClientManager.OnAuthenticated -= OnLocalClientAuthenticated;
+        manager.ClientManager.OnClientConnectionState -= OnLocalClientState;
         manager.ServerManager.UnregisterBroadcast<MapRequestMessage>(OnRequest);
         manager.ServerManager.UnregisterBroadcast<MapBuiltMessage>(OnBuilt);
         manager.ServerManager.OnServerConnectionState -= OnServerState;
@@ -190,6 +194,30 @@ public class MapNetworkSync : MonoBehaviour
             clientFingerprints.Remove(connection);
             clientResults.Remove(connection);
         }
+    }
+
+    void OnLocalClientState(ClientConnectionStateArgs args)
+    {
+        if (args.ConnectionState != LocalConnectionState.Starting &&
+            args.ConnectionState != LocalConnectionState.Stopped)
+        {
+            return;
+        }
+
+        // sentMatch belongs to a network connection, not to the loaded map.
+        // A reconnect receives a new FishNet connection while this scene and
+        // its already-built map remain loaded. Reset only the delivery state
+        // so the existing fingerprint is reported to the server again.
+        sentMatch = 0;
+        nextRequest = 0f;
+    }
+
+    void OnLocalClientAuthenticated()
+    {
+        // This is a second safeguard for transports which complete their state
+        // transition before this scene component observes Starting.
+        sentMatch = 0;
+        nextRequest = 0f;
     }
 
     void OnRequest(NetworkConnection connection, MapRequestMessage message, Channel channel)
@@ -325,3 +353,4 @@ public class MapNetworkSync : MonoBehaviour
         }
     }
 }
+

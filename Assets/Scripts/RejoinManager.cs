@@ -1,6 +1,8 @@
 using System.Collections;
 using FishNet;
 using FishNet.Transporting;
+using FishNet.Transporting.Multipass;
+using FishNet.Transporting.Tugboat;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -10,6 +12,7 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem.UI;
 #endif
 
+[DefaultExecutionOrder(10000)]
 [DisallowMultipleComponent]
 // Shows a persistent rejoin prompt after an unexpected non-host disconnect.
 public sealed class RejoinManager : MonoBehaviour
@@ -150,9 +153,7 @@ public sealed class RejoinManager : MonoBehaviour
         SetButtonsInteractable(false);
         SetStatus("Rejoining match...");
 
-        bool requestAccepted = InstanceFinder.ClientManager.StartConnection(
-            LocalLobbySession.Address,
-            LocalLobbySession.Port);
+        bool requestAccepted = StartSavedLanConnection();
 
         if (!requestAccepted)
         {
@@ -164,6 +165,47 @@ public sealed class RejoinManager : MonoBehaviour
             StopCoroutine(_timeoutRoutine);
 
         _timeoutRoutine = StartCoroutine(ReconnectTimeout());
+    }
+
+    private bool StartSavedLanConnection()
+    {
+        if (InstanceFinder.NetworkManager == null ||
+            InstanceFinder.ClientManager == null)
+        {
+            return false;
+        }
+
+        // bigbreak uses Multipass: index 0 is the LAN Tugboat transport and
+        // index 1 is Unity Transport for Relay. Re-select and configure Tugboat
+        // because a previous connection may have left another child selected.
+        if (InstanceFinder.NetworkManager.TransportManager.Transport
+            is Multipass multipass)
+        {
+            if (multipass.Transports.Count < 1 ||
+                !(multipass.Transports[0] is Tugboat tugboat))
+            {
+                Debug.LogError(
+                    "[Rejoin] Multipass is missing its LAN Tugboat transport.",
+                    this);
+                return false;
+            }
+
+            multipass.SetClientTransport(0);
+            tugboat.SetClientAddress(LocalLobbySession.Address);
+            tugboat.SetPort(LocalLobbySession.Port);
+
+            Debug.Log(
+                $"[Rejoin] Starting LAN reconnect to " +
+                $"{LocalLobbySession.Address}:{LocalLobbySession.Port}.",
+                this);
+
+            return InstanceFinder.ClientManager.StartConnection();
+        }
+
+        // Compatibility path for scenes that still use Tugboat directly.
+        return InstanceFinder.ClientManager.StartConnection(
+            LocalLobbySession.Address,
+            LocalLobbySession.Port);
     }
 
     public void CancelRejoin()
@@ -249,16 +291,7 @@ public sealed class RejoinManager : MonoBehaviour
     {
         if (args.ConnectionState == LocalConnectionState.Started)
         {
-            LocalLobbySession.MarkConnected();
-            _reconnectAttemptInProgress = false;
-
-            if (_timeoutRoutine != null)
-            {
-                StopCoroutine(_timeoutRoutine);
-                _timeoutRoutine = null;
-            }
-
-            HideOverlay();
+            CompleteSuccessfulRejoin();
             return;
         }
 
@@ -327,6 +360,62 @@ public sealed class RejoinManager : MonoBehaviour
         InstanceFinder.ClientManager.StopConnection();
         ShowFailure(
             "The rejoin attempt timed out. The host may be unavailable.");
+    }
+
+    private void LateUpdate()
+    {
+        // FishNet can finish creating ClientManager after this component's
+        // OnEnable and Start methods have already run. Keep trying until the
+        // state callback is actually registered.
+        SubscribeToClientState();
+
+        // Multipass/Tugboat may already report a running client even when the
+        // Started callback was missed. Treat that as a successful reconnect so
+        // the rejoin overlay can never remain over a restored game session.
+        bool overlayIsVisible =
+            rejoinOverlay != null && rejoinOverlay.activeSelf;
+
+        if ((_reconnectAttemptInProgress || overlayIsVisible) &&
+            InstanceFinder.ClientManager != null &&
+            InstanceFinder.ClientManager.Started)
+        {
+            CompleteSuccessfulRejoin();
+            return;
+        }
+
+        // Player camera/input scripts may try to lock the cursor every frame.
+        // Run late so the persistent rejoin UI remains clickable.
+        if (_reconnectAttemptInProgress ||
+            overlayIsVisible)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+
+    private void CompleteSuccessfulRejoin()
+    {
+        bool wasHandlingRejoin =
+            _reconnectAttemptInProgress ||
+            (rejoinOverlay != null && rejoinOverlay.activeSelf);
+
+        LocalLobbySession.MarkConnected();
+        _reconnectAttemptInProgress = false;
+
+        if (_timeoutRoutine != null)
+        {
+            StopCoroutine(_timeoutRoutine);
+            _timeoutRoutine = null;
+        }
+
+        HideOverlay();
+
+        if (wasHandlingRejoin)
+        {
+            Debug.Log(
+                "[Rejoin] Connection restored. Closing the rejoin prompt.",
+                this);
+        }
     }
 
     private void ShowOverlay()
@@ -414,3 +503,4 @@ public sealed class RejoinManager : MonoBehaviour
         _temporaryEventSystem = null;
     }
 }
+
