@@ -191,6 +191,7 @@ public class RoundTimer : MonoBehaviour
             {
                 case gameStates.PREGAME:
                     BeginPhase(gameStates.GAME, _deadlineTick, gameLength);
+                    GameObject.Find("PlayfabLoginManager(Clone)").GetComponent<PlayfabLoginManager>().UploadMatchResult(20);
                     break;
                 case gameStates.GAME:
                     BeginPhase(gameStates.POSTGAME, _deadlineTick, postGameLength);

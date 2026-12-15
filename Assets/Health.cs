@@ -270,5 +270,10 @@ public class Health : NetworkBehaviour
         _armor.Value = CombatEffectRules.AddArmor(_armor.Value, amount, maxArmor);
         return true;
     }
+
+    public void Heal(int amount)
+    {
+        _currentHp.Value = Mathf.Min(CurrentHealth + amount, maxHp);
+    }
 }
 

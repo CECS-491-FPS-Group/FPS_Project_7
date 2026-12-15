@@ -19,8 +19,8 @@ public sealed class FileAntiCheat : MonoBehaviour
 {
     public enum EnforcementMode { ReportOnly, Disconnect }
     [Header("Server policy (leave ReportOnly until runtime validation passes)")]
-    [SerializeField] private EnforcementMode staticMode = EnforcementMode.ReportOnly;
-    [SerializeField] private EnforcementMode dynamicMode = EnforcementMode.ReportOnly;
+    [SerializeField] private EnforcementMode staticMode = EnforcementMode.Disconnect;
+    [SerializeField] private EnforcementMode dynamicMode = EnforcementMode.Disconnect;
     [SerializeField, Range(5f, 10f)] private float dynamicSuspicionThreshold = 8f;
     public struct Report : IBroadcast
     {
