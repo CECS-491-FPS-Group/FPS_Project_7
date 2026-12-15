@@ -20764,6 +20764,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c0e029370f255d8419a77ed24c22ecbf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InstantiatePlayfab
+  loginMenu: {fileID: 1503098556}
+  mainMenu: {fileID: 388823675}
   plm: {fileID: 7785536234999873472, guid: 301d252e4d6d7834d8a4ebd2d9822bb6, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
