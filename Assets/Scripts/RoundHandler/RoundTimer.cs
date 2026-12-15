@@ -101,27 +101,40 @@ public class RoundTimer : MonoBehaviour
     {
         if (!MigrationReady || !_networkManager.IsServerStarted || !_serverStartedRound)
             return false;
-        double now = ServerTime;
+
+        var clock = _networkManager.TimeManager;
+        double now = clock.TicksToTime(clock.Tick);
+        int remainingTicks = timerIsRunning ? Math.Max(0, TicksUntil(_deadlineTick)) : 0;
+        int incomeTicks = timerIsRunning && currentState == gameStates.GAME
+            ? Math.Max(0, TicksUntil(_nextIncomeTick))
+            : -1;
+
         state.CapturedAt = now;
         state.Phase = currentState;
         state.Running = timerIsRunning;
-        state.Remaining = timerIsRunning ? Math.Max(0d, _deadline - now) : 0d;
-        state.IncomeRemaining = double.IsInfinity(_nextIncomeTime)
-            ? -1d : Math.Max(0d, _nextIncomeTime - now);
+        state.Remaining = remainingTicks / (double)clock.TickRate;
+        state.IncomeRemaining = incomeTicks < 0
+            ? -1d
+            : incomeTicks / (double)clock.TickRate;
         return true;
     }
 
     public void RestoreMigrationState(MatchMigrationState.Checkpoint state)
     {
         if (!MigrationReady || !_networkManager.IsServerStarted || !state.Valid) return;
-        double now = ServerTime;
+
+        var clock = _networkManager.TimeManager;
+        uint nowTick = clock.Tick;
+        uint remainingTicks = (uint)Math.Ceiling(Math.Max(0d, state.Remaining) * clock.TickRate);
+
         _serverStartedRound = true;
         _matchEndRequested = false;
         SetPhase(state.Phase);
         timerIsRunning = state.Running;
-        _deadline = now + Math.Max(0d, state.Remaining);
-        _nextIncomeTime = state.IncomeRemaining < 0d ? double.PositiveInfinity
-            : now + Math.Max(0d, state.IncomeRemaining);
+        _deadlineTick = nowTick + remainingTicks;
+        _nextIncomeTick = state.IncomeRemaining < 0d
+            ? 0u
+            : nowTick + (uint)Math.Ceiling(Math.Max(0d, state.IncomeRemaining) * clock.TickRate);
         SendSnapshot();
         Debug.Log($"[HostMigration] Restored round {currentStateName}, {state.Remaining:0.0}s remaining.", this);
     }
