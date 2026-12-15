@@ -335,6 +335,9 @@ public sealed class LobbyConnection : MonoBehaviour
     {
         if (_phase != Phase.Authenticating) return;
         if (!_attemptView.activeInHierarchy) { CancelAttempt("Connection cancelled."); return; }
+        // Rejoin is only valid after FishNet authentication succeeds. A transport
+        // connection alone does not prove the player actually entered the room.
+        LocalLobbySession.MarkConnected();
         _phase = Phase.Idle;
         _generation++;
         SetStatus("FishNet authenticated. Entering lobby.");

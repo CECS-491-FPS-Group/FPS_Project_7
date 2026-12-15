@@ -26,6 +26,10 @@ public class NetworkLobbyUI : NetworkBehaviour
     [Header("Host Controls")]
     public Button startGameButton;
 
+    [Header("Scene Transition Safety")]
+    [Tooltip("Maximum time the host waits for every authenticated client to finish loading the lobby before starting the match.")]
+    [SerializeField, Min(2f)] private float clientSceneReadyTimeoutSeconds = 15f;
+
     [Header("Ping & Lobby Settings")]
     [SerializeField, Range(1000, 60000)] private int maximumReportedPing = 60000;
     [SerializeField, Range(1, 16)] private int maximumPlayers = 4;
@@ -41,6 +45,7 @@ public class NetworkLobbyUI : NetworkBehaviour
 
     private TimeManager _timeManager;
     private MultiplayerDisplayNames _names;
+    private RejoinIdentityManager _identityManager;
     private bool _transitionInProgress;
     private sealed class Requests
     {
@@ -48,6 +53,8 @@ public class NetworkLobbyUI : NetworkBehaviour
         internal readonly ServerGameplayValidation.RequestBudget Ping = new(2, 4);
     }
     private readonly Dictionary<NetworkConnection, Requests> _requests = new(ConnectionReferenceComparer.Instance);
+    private readonly Vector3[] _referenceStatusCorners = new Vector3[4];
+    private readonly Vector3[] _statusCorners = new Vector3[4];
 
     private void Awake()
     {
@@ -71,6 +78,8 @@ public class NetworkLobbyUI : NetworkBehaviour
 
     private void OnDestroy()
     {
+        UnsubscribeFromIdentityManager();
+        Canvas.willRenderCanvases -= AlignStatusColumn;
         _playerNames.OnChange -= PlayerNames_OnChange;
         _playerIds.OnChange -= PlayerIds_OnChange;
         _playerReady.OnChange -= PlayerReady_OnChange;
@@ -93,6 +102,7 @@ public class NetworkLobbyUI : NetworkBehaviour
         _names.Changed += RefreshName;
         ServerManager.OnAuthenticationResult += OnAuthenticationResult;
         ServerManager.OnRemoteConnectionState += OnClientConnectionState;
+        SubscribeToIdentityManager();
 
         foreach (NetworkConnection connection in ServerManager.Clients.Values)
         {
@@ -107,6 +117,7 @@ public class NetworkLobbyUI : NetworkBehaviour
     public override void OnStopServer()
     {
         if (_names != null) _names.Changed -= RefreshName;
+        UnsubscribeFromIdentityManager();
         ServerManager.OnAuthenticationResult -= OnAuthenticationResult;
         ServerManager.OnRemoteConnectionState -= OnClientConnectionState;
         _requests.Clear();
@@ -122,12 +133,18 @@ public class NetworkLobbyUI : NetworkBehaviour
         UpdateDuration();
         UpdateUI();
 
+        // Subscribe after the UI has initialized so this runs after normal
+        // Canvas layout work and can correct labels with different parents.
+        Canvas.willRenderCanvases -= AlignStatusColumn;
+        Canvas.willRenderCanvases += AlignStatusColumn;
+
         _timeManager = InstanceFinder.TimeManager;
         if (_timeManager != null) _timeManager.OnRoundTripTimeUpdated += OnLocalRoundTripTimeUpdated;
     }
 
     public override void OnStopClient()
     {
+        Canvas.willRenderCanvases -= AlignStatusColumn;
         if (_timeManager != null) _timeManager.OnRoundTripTimeUpdated -= OnLocalRoundTripTimeUpdated;
         _timeManager = null;
         base.OnStopClient();
@@ -140,7 +157,7 @@ public class NetworkLobbyUI : NetworkBehaviour
         if (_playerIds.Count >= maximumPlayers) { connection.Disconnect(true); return; }
 
         _playerIds.Add(connection.ClientId);
-        _playerReady.Add(false);
+        _playerReady.Add(GetRestoredReadyState(connection));
         _playerNames.Add(_names.LabelFor(connection));
 
         _playerPings[connection.ClientId] = 0;
@@ -151,6 +168,73 @@ public class NetworkLobbyUI : NetworkBehaviour
     private void OnAuthenticationResult(NetworkConnection connection, bool authenticated)
     {
         if (authenticated) TryAddPlayer(connection);
+    }
+
+    private void SubscribeToIdentityManager()
+    {
+        UnsubscribeFromIdentityManager();
+        _identityManager = RejoinIdentityManager.Instance;
+
+        if (_identityManager != null)
+        {
+            _identityManager.ServerIdentityRegistered +=
+                OnServerIdentityRegistered;
+        }
+    }
+
+    private void UnsubscribeFromIdentityManager()
+    {
+        if (_identityManager != null)
+        {
+            _identityManager.ServerIdentityRegistered -=
+                OnServerIdentityRegistered;
+        }
+
+        _identityManager = null;
+    }
+
+    private bool GetRestoredReadyState(NetworkConnection connection)
+    {
+        if (connection == null ||
+            _identityManager == null ||
+            !_identityManager.TryGetPlayerToken(
+                connection,
+                out string playerToken) ||
+            LanHostMigrationManager.Instance == null ||
+            !LanHostMigrationManager.Instance.TryGetServerPlayerReady(
+                playerToken,
+                out bool isReady))
+        {
+            return false;
+        }
+
+        return isReady;
+    }
+
+    private void OnServerIdentityRegistered(
+        NetworkConnection connection,
+        string playerToken,
+        bool isReturningPlayer)
+    {
+        if (connection == null || !connection.IsAuthenticated)
+            return;
+
+        TryAddPlayer(connection);
+
+        int playerIndex = _playerIds.IndexOf(connection.ClientId);
+        if (playerIndex < 0 || playerIndex >= _playerReady.Count)
+            return;
+
+        bool restoredReady = false;
+        if (LanHostMigrationManager.Instance != null)
+        {
+            LanHostMigrationManager.Instance.TryGetServerPlayerReady(
+                playerToken,
+                out restoredReady);
+        }
+
+        if (_playerReady[playerIndex] != restoredReady)
+            _playerReady[playerIndex] = restoredReady;
     }
 
     private void OnClientConnectionState(NetworkConnection connection, RemoteConnectionStateArgs args)
@@ -238,6 +322,8 @@ public class NetworkLobbyUI : NetworkBehaviour
 
     private void UpdateUI()
     {
+        AlignStatusColumn();
+
         for (int i = 0; i < playerSlots.Length; i++)
         {
             if (playerSlots[i]) playerSlots[i].text = "Waiting . . .";
@@ -315,6 +401,62 @@ public class NetworkLobbyUI : NetworkBehaviour
         }
     }
 
+    // Keep every Ready label in one fixed on-screen column while preserving
+    // the Y position of each player's row.
+    private void AlignStatusColumn()
+    {
+        if (statusSlots == null || statusSlots.Length < 2) return;
+
+        TextMeshProUGUI referenceText = null;
+        for (int i = 0; i < statusSlots.Length; i++)
+        {
+            if (!statusSlots[i]) continue;
+            referenceText = statusSlots[i];
+            break;
+        }
+
+        if (!referenceText) return;
+
+        RectTransform referenceRect = referenceText.rectTransform;
+        referenceRect.GetWorldCorners(_referenceStatusCorners);
+        float referenceRightEdge = Mathf.Max(
+            _referenceStatusCorners[2].x,
+            _referenceStatusCorners[3].x);
+
+        for (int i = 0; i < statusSlots.Length; i++)
+        {
+            TextMeshProUGUI statusText = statusSlots[i];
+            if (!statusText || statusText == referenceText) continue;
+
+            RectTransform statusRect = statusText.rectTransform;
+
+            Vector4 margin = statusText.margin;
+            if (!Mathf.Approximately(margin.x, referenceText.margin.x) ||
+                !Mathf.Approximately(margin.z, referenceText.margin.z))
+            {
+                margin.x = referenceText.margin.x;
+                margin.z = referenceText.margin.z;
+                statusText.margin = margin;
+            }
+
+            if (statusText.alignment != referenceText.alignment)
+                statusText.alignment = referenceText.alignment;
+
+            // Compare rendered world-space edges rather than local Pos X.
+            // This works even when rows use different RectTransform parents.
+            statusRect.GetWorldCorners(_statusCorners);
+            float statusRightEdge = Mathf.Max(_statusCorners[2].x, _statusCorners[3].x);
+            float horizontalCorrection = referenceRightEdge - statusRightEdge;
+
+            if (Mathf.Abs(horizontalCorrection) > 0.01f)
+            {
+                Vector3 worldPosition = statusRect.position;
+                worldPosition.x += horizontalCorrection;
+                statusRect.position = worldPosition;
+            }
+        }
+    }
+
     private void Update()
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -338,7 +480,21 @@ public class NetworkLobbyUI : NetworkBehaviour
         int index = _playerIds.IndexOf(caller.ClientId);
         if (index != -1)
         {
-            _playerReady[index] = !_playerReady[index];
+            bool isReady = !_playerReady[index];
+            _playerReady[index] = isReady;
+
+            RejoinIdentityManager identityManager =
+                RejoinIdentityManager.Instance;
+            if (identityManager != null &&
+                identityManager.TryGetPlayerToken(
+                    caller,
+                    out string playerToken) &&
+                LanHostMigrationManager.Instance != null)
+            {
+                LanHostMigrationManager.Instance.TrySetServerPlayerReady(
+                    playerToken,
+                    isReady);
+            }
         }
     }
 
@@ -389,21 +545,113 @@ public class NetworkLobbyUI : NetworkBehaviour
     
     private IEnumerator TransitionToGame()
     {
-        // Hide presentation without stopping this object's transition coroutine.
+        // A player can press Ready before FishNet has finished that client's
+        // starting-scene handshake. Starting a global replacement during that
+        // window can leave the newest client without the gameplay scene's
+        // ordinary objects (for example, TerrainGenerator).
+        float timeoutAt = Time.realtimeSinceStartup +
+                          Mathf.Max(2f, clientSceneReadyTimeoutSeconds);
+        int lastReportedWaitingClient = int.MinValue;
+
+        while (true)
+        {
+            if (!IsServerStarted)
+            {
+                CancelGameTransition();
+                yield break;
+            }
+
+            bool everyoneLoaded = AllAuthenticatedClientsLoadedStartScenes(
+                out int waitingClientId,
+                out int authenticatedClientCount);
+
+            if (everyoneLoaded && authenticatedClientCount > 0)
+            {
+                Debug.Log(
+                    $"[LobbyTransition] All {authenticatedClientCount} authenticated " +
+                    "clients finished the lobby-scene handshake.",
+                    this);
+                break;
+            }
+
+            if (waitingClientId != lastReportedWaitingClient)
+            {
+                lastReportedWaitingClient = waitingClientId;
+                Debug.Log(
+                    $"[LobbyTransition] Waiting for client {waitingClientId} " +
+                    "to finish loading its starting scenes.",
+                    this);
+            }
+
+            if (Time.realtimeSinceStartup >= timeoutAt)
+            {
+                Debug.LogWarning(
+                    $"[LobbyTransition] Match start cancelled because client " +
+                    $"{waitingClientId} did not finish loading the lobby within " +
+                    $"{clientSceneReadyTimeoutSeconds:0.#} seconds. Try Start Game again.",
+                    this);
+                CancelGameTransition();
+                yield break;
+            }
+
+            yield return null;
+        }
+
+        // Only hide the lobby after every client is safe to transition.
         RpcHideLobby();
-        
-        // Wait 1 second to let the UI hide and the background thread prep
-        yield return new WaitForSeconds(1f);
-        
-        // Use FishNet's Scene Manager to load the actual game map
-        // For now we put "MapTestScene", change to the real scene name later
+        yield return new WaitForSecondsRealtime(0.25f);
+
+        if (!IsServerStarted)
+        {
+            CancelGameTransition();
+            yield break;
+        }
+
+        // Let FishNet own the scene object's deinitialization. Manually
+        // despawning this NetworkBehaviour immediately before the scene load
+        // creates another ordering race between despawn and load messages.
         SceneLoadData sld = new SceneLoadData("RoundImplementation");
         sld.ReplaceScenes = ReplaceOption.All;
         var networkManager = InstanceFinder.NetworkManager;
-        // Remove the lobby from FishNet's spawned registry before its scene unloads.
-        // Do not yield after despawning: this Lobby object may become inactive.
-        networkManager.ServerManager.Despawn(NetworkObject);
+
+        Debug.Log(
+            "[LobbyTransition] Loading RoundImplementation as a global FishNet scene.",
+            this);
         networkManager.SceneManager.LoadGlobalScenes(sld);
+    }
+
+    private bool AllAuthenticatedClientsLoadedStartScenes(
+        out int waitingClientId,
+        out int authenticatedClientCount)
+    {
+        waitingClientId = -1;
+        authenticatedClientCount = 0;
+
+        foreach (NetworkConnection connection in ServerManager.Clients.Values)
+        {
+            if (connection == null ||
+                !connection.IsActive ||
+                !connection.IsAuthenticated)
+            {
+                continue;
+            }
+
+            authenticatedClientCount++;
+
+            if (!connection.LoadedStartScenes(true))
+            {
+                waitingClientId = connection.ClientId;
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void CancelGameTransition()
+    {
+        _transitionInProgress = false;
+        UpdateUI();
     }
 
     [ObserversRpc]

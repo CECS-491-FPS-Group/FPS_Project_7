@@ -95,9 +95,41 @@ public class RoundTimer : MonoBehaviour
         }
     }
 
+    public bool MigrationReady => _networkManager != null;
+
+    public bool CaptureMigrationState(ref MatchMigrationState.Checkpoint state)
+    {
+        if (!MigrationReady || !_networkManager.IsServerStarted || !_serverStartedRound)
+            return false;
+        double now = ServerTime;
+        state.CapturedAt = now;
+        state.Phase = currentState;
+        state.Running = timerIsRunning;
+        state.Remaining = timerIsRunning ? Math.Max(0d, _deadline - now) : 0d;
+        state.IncomeRemaining = double.IsInfinity(_nextIncomeTime)
+            ? -1d : Math.Max(0d, _nextIncomeTime - now);
+        return true;
+    }
+
+    public void RestoreMigrationState(MatchMigrationState.Checkpoint state)
+    {
+        if (!MigrationReady || !_networkManager.IsServerStarted || !state.Valid) return;
+        double now = ServerTime;
+        _serverStartedRound = true;
+        _matchEndRequested = false;
+        SetPhase(state.Phase);
+        timerIsRunning = state.Running;
+        _deadline = now + Math.Max(0d, state.Remaining);
+        _nextIncomeTime = state.IncomeRemaining < 0d ? double.PositiveInfinity
+            : now + Math.Max(0d, state.IncomeRemaining);
+        SendSnapshot();
+        Debug.Log($"[HostMigration] Restored round {currentStateName}, {state.Remaining:0.0}s remaining.", this);
+    }
+
     private void Update()
     {
         if (_networkManager == null) return;
+        if (_networkManager.IsServerStarted && LanHostMigrationManager.MatchRestorePending) return;
 
         var clock = _networkManager.TimeManager;
         if (_networkManager.IsServerStarted)
@@ -109,6 +141,12 @@ public class RoundTimer : MonoBehaviour
             }
 
             AdvancePhases();
+
+            if (!timerIsRunning && currentState == gameStates.POSTGAME && !_matchEndRequested)
+            {
+                _matchEndRequested = true;
+                _networkManager.GetComponent<GameplayPlayerSpawner>().ReturnToLobby();
+            }
 
             // Phase transitions take precedence, including at the GAME end boundary.
             if (AllowsGameplay(this) && TicksUntil(_nextIncomeTick) <= 0)
@@ -199,3 +237,4 @@ public class RoundTimer : MonoBehaviour
     }
 
 }
+
